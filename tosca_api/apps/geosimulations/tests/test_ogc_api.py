@@ -44,6 +44,7 @@ def settings_on():
     cache.clear()
     with override_settings(
         GEOSIMULATIONS_OGC_API_ENABLED=True,
+        GEOSIMULATIONS_OGC_API_ROLE=ROLE,
         GEOSIMULATIONS_RUNS_ENABLED=True,
         GEOSIMULATIONS_QUOTAS=QUOTAS,
     ):
