@@ -195,6 +195,7 @@ def test_a_process_description_becomes_the_models_schema_and_flags():
     assert schema["properties"]["area"] == {"type": "object"}
     assert schema["properties"]["stops"] == {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 3}
     assert "tosca_seed" not in schema["properties"] and schema["additionalProperties"] is False
+    assert schema["x-order"] == [name for name in DESCRIPTION["inputs"] if not name.startswith("tosca_")]
     assert fields["default_parameters"] == {"agents": 100}
     assert fields["runner_version"] == "1.4.0"
     assert (fields["transfer_mode"], fields["accepts_seed"]) == ("pull", True)

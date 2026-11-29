@@ -321,7 +321,14 @@ def model_fields(description: dict) -> dict:
         properties[name] = prop
         if min_occurs:
             required.append(name)
-    parameter_schema = {"type": "object", "properties": properties, "additionalProperties": False}
+    # The run form shows parameters in "x-order" (jsonb does not keep key order):
+    # the order in which the process lists its inputs.
+    parameter_schema = {
+        "type": "object",
+        "properties": properties,
+        "additionalProperties": False,
+        "x-order": list(properties),
+    }
     if required:
         parameter_schema["required"] = required
     try:
