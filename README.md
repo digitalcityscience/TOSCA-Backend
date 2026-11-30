@@ -314,7 +314,7 @@ GEOSIMULATIONS_CALLBACK_BASE_URL=http://django:8000
 Jobs need a worker. Without Celery, start the database-queue worker:
 
 ```bash
-docker compose --env-file .env.dev -f docker-compose-dev.yml \
+docker compose --env-file .env.development -f docker-compose-dev.yml \
   --profile simulation-runs up -d geosim-worker
 ```
 
@@ -355,7 +355,7 @@ published layer, and the layer's store must hold its own database credentials.
 Check a runner before registering it:
 
 ```bash
-docker compose --env-file .env.dev -f docker-compose-dev.yml exec django \
+docker compose --env-file .env.development -f docker-compose-dev.yml exec django \
   uv run python manage.py validate_simulation_contract \
   --process http://runner:8080/processes/<process-id>
 ```
@@ -393,7 +393,7 @@ CELERY_WORKER_CONCURRENCY=2
 ```
 
 ```bash
-docker compose --env-file .env.dev -f docker-compose-dev.yml --profile celery up -d
+docker compose --env-file .env.development -f docker-compose-dev.yml --profile celery up -d
 ```
 
 This starts `redis`, `celery-worker` and one `celery-beat`. Do not run the
