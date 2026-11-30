@@ -160,7 +160,8 @@ def story_run_choices_q(prefix: str = "", *, org_slug: str | None = None, exempt
     accepted in that organization's private campaigns, see ``usable_in_story``)."""
     q = public_run_q(prefix)
     organization = _organization_run_q(prefix, org_slug=org_slug, exempt=exempt)
-    return q | organization if organization is not None else q
+    q = q | organization if organization is not None else q
+    return q & Q(**{f"{prefix}reference_of__isnull": True})
 
 
 def usable_in_story(owner, campaign) -> bool:
@@ -314,6 +315,26 @@ class SimulationModel(TimeStampedModel):
         blank=True,
         help_text="Inputs the OGC process declares, with their maxOccurs (set by the runner sync).",
     )
+    # Simulation profile 1 (``profile.py``), from the process's ``x-tosca`` (set by the runner sync).
+    expected_outputs = models.JSONField(
+        default=list, blank=True, help_text="Outputs a run will produce (x-tosca.outputs)."
+    )
+    reference_layers = models.JSONField(
+        default=list, blank=True, help_text="Data users may select from or edit (x-tosca.referenceLayers)."
+    )
+    data_needs = models.JSONField(
+        default=list, blank=True, help_text="Data the process needs and who may provide it (x-tosca.dataNeeds)."
+    )
+    reference_run = models.OneToOneField(
+        "SimulationRun",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="reference_of",
+        help_text="Hidden run holding the reference layers (x-tosca.reference); never listed or reused.",
+    )
+    reference_version = models.CharField(max_length=100, blank=True, editable=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -351,6 +372,13 @@ class SimulationModel(TimeStampedModel):
         self.title = sanitize_simple(self.title)
         self.summary = sanitize_simple(self.summary)
         self.full_clean()
+        if not self._state.adding and not args and kwargs.get("update_fields") is None:
+            # Only the runner sync swaps the reference run (under a row lock, with
+            # update_fields); a stale instance must not write an old one back.
+            kwargs["update_fields"] = [
+                field.name for field in self._meta.concrete_fields
+                if not field.primary_key and field.name not in ("reference_run", "reference_version")
+            ]
         super().save(*args, **kwargs)
 
     @property
@@ -378,6 +406,60 @@ class SimulationModel(TimeStampedModel):
         return False
 
 
+class SimulationDataBinding(TimeStampedModel):
+    """A TOSCA layer (PostGIS) that provides one data need of a model's process.
+
+    Contract: ``docs/development/geosimulations-simulation-data-needs.md``, section 2.
+    Forms check it against the real table (``clean`` → ``data_needs.binding_errors``);
+    ``is_valid`` records the last check (a sync or the "data changed" action can turn it off).
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
+    model = models.ForeignKey(SimulationModel, on_delete=models.CASCADE, related_name="data_bindings")
+    need_id = models.CharField(
+        "Data need", max_length=100, help_text="id of a data need the process declares (x-tosca.dataNeeds)."
+    )
+    layer = models.ForeignKey(
+        "geodata_providers.Layer", on_delete=models.CASCADE, related_name="simulation_data_bindings"
+    )
+    id_column = models.CharField(
+        max_length=63, help_text="Layer column with the feature id (unique, never empty); sent as the need's idProperty."
+    )
+    attribute_map = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text='Process attribute → layer column, e.g. {"oberflaeche": "belag"}. Every required attribute needs one.',
+    )
+    value_maps = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="For each mapped attribute with an enum: layer value → allowed value, and an optional default "
+        'for values not listed, e.g. {"oberflaeche": {"map": {"asphalt": "Asphalt"}, "default": "Asphalt"}}.',
+    )
+    is_valid = models.BooleanField(default=False, editable=False)
+    validation_message = models.TextField(blank=True, editable=False)
+
+    class Meta:
+        verbose_name = "Data binding"
+        verbose_name_plural = "Data bindings"
+        constraints = [
+            models.UniqueConstraint(fields=["model", "need_id"], name="geosim_binding_per_need"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.need_id} ← {self.layer_id}"
+
+    def clean(self) -> None:
+        super().clean()
+        if self.model_id is None or self.layer_id is None:
+            return
+        from .data_needs import binding_errors
+
+        errors = binding_errors(self)
+        if errors:
+            raise ValidationError(errors)
+
+
 class SimulationRunQuerySet(models.QuerySet):
     def public(self):
         """Runs everyone reads: published, ``public`` visibility (whatever the model's)."""
@@ -394,10 +476,11 @@ class SimulationRunQuerySet(models.QuerySet):
         * ``link`` runs (anonymous): never listed; views add them for detail by id.
 
         The user who started a run always reads it. Unreadable runs never enter
-        the queryset, so detail views answer 404 rather than 403.
+        the queryset, so detail views answer 404 rather than 403. A model's
+        reference run is read by no one, exempt callers included.
         """
         if exempt:
-            return self
+            return self.filter(reference_of__isnull=True)
         readable = public_run_q()
         if org_slug:
             readable |= Q(
@@ -406,7 +489,7 @@ class SimulationRunQuerySet(models.QuerySet):
             )
         if _is_signed_in(user):
             readable |= Q(created_by=user)
-        return self.filter(readable)
+        return self.filter(readable, reference_of__isnull=True)
 
 
 class SimulationRun(TimeStampedModel):
@@ -449,7 +532,14 @@ class SimulationRun(TimeStampedModel):
         max_length=64,
         editable=False,
         db_index=True,
-        help_text="sha256 of canonical JSON (model key, model version, parameters).",
+        help_text="sha256 of canonical JSON (model key, model version, parameters, reference version if any).",
+    )
+    reference_version = models.CharField(
+        max_length=100,
+        blank=True,
+        editable=False,
+        help_text="The model's reference data version when the run was started (part of params_hash); "
+        "includes the bound layers' versions when TOSCA provides data (data_needs.data_version).",
     )
     seed = models.BigIntegerField(null=True, blank=True)
     status = models.CharField(
@@ -535,9 +625,11 @@ class SimulationRun(TimeStampedModel):
         return self.title
 
     @staticmethod
-    def compute_params_hash(model_key: str, model_version: str, parameters: dict) -> str:
+    def compute_params_hash(model_key: str, model_version: str, parameters: dict, reference_version: str = "") -> str:
+        # Without reference data the hash is what it always was.
+        reference = {"reference": reference_version} if reference_version else {}
         canonical = json.dumps(
-            {"model": model_key, "version": model_version, "parameters": parameters},
+            {"model": model_key, "version": model_version, "parameters": parameters, **reference},
             sort_keys=True,
             separators=(",", ":"),
             ensure_ascii=False,
@@ -583,7 +675,7 @@ class SimulationRun(TimeStampedModel):
         if self.model_id is not None and isinstance(self.parameters, dict):
             # Derived, so computed before validation (the field must not be blank).
             self.params_hash = self.compute_params_hash(
-                self.model.key, self.model_version, self.parameters
+                self.model.key, self.model_version, self.parameters, self.reference_version
             )
         self.full_clean()
         super().save(*args, **kwargs)
@@ -1156,6 +1248,13 @@ class SimulationJob(TimeStampedModel):
     )
     missed_polls = models.PositiveSmallIntegerField(
         default=0, help_text="OGC runners: consecutive polls that found the job unknown (404)."
+    )
+    data_exports = models.JSONField(
+        default=list,
+        blank=True,
+        editable=False,
+        help_text='Data TOSCA exported for the runner: [{"need", "path", "sha256", "bytes"}]; '
+        "path is emptied once the file is removed.",
     )
 
     class Meta:

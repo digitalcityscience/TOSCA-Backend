@@ -145,9 +145,11 @@ GEOSIMULATIONS_QUOTAS = {
     "organization_daily": env.int("GEOSIMULATIONS_QUOTA_ORG_DAILY", default=50),
 }
 
+# Largest GeoPackage TOSCA exports for a runner from a data binding (data-needs addendum, section 3).
+GEOSIMULATIONS_DATA_EXPORT_MAX_BYTES = env.int("GEOSIMULATIONS_DATA_EXPORT_MAX_BYTES", default=2 * 1024**3)
 # purge_simulation_runs (also run hourly by the worker): unpublished private runs
 # and failed started runs are deleted with their files after these many days;
-# packages a failed job left in storage after upload_days.
+# packages and data exports a job left in storage after upload_days.
 GEOSIMULATIONS_RETENTION = {
     "private_runs_days": env.int("GEOSIMULATIONS_RETENTION_PRIVATE_DAYS", default=30),
     "failed_runs_days": env.int("GEOSIMULATIONS_RETENTION_FAILED_DAYS", default=7),
@@ -204,6 +206,7 @@ INSTALLED_APPS = [
     "tosca_api.apps.feedback",
     "tosca_api.apps.external_catalog.apps.ExternalCatalogConfig",
     "tosca_api.apps.geosimulations.apps.GeoSimulationsConfig",
+    "tosca_api.apps.ogcapi.apps.OgcApiConfig",
 ]
 
 # Authorization foundation (security tickets ticket 03) -- the single source

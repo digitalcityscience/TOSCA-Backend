@@ -29,6 +29,7 @@ from django.conf import settings
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
+from . import data_needs, profile
 from .packages import PackageLimits
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,7 @@ CONNECT_TIMEOUT_SECONDS = 5
 READ_TIMEOUT_SECONDS = 30
 JSON_DEADLINE_SECONDS = 30  # describe, execute, status, results document
 DOWNLOAD_DEADLINE_SECONDS = 20 * 60  # capped below the worker's lock timeout, see _download_budget
+REFERENCE_DEADLINE_SECONDS = 2 * 60  # the reference download runs inside a sync (an admin request)
 CHUNK_BYTES = 64 * 1024
 MAX_JSON_BYTES = 1024 * 1024
 MAX_REDIRECTS = 3
@@ -281,30 +283,51 @@ def _package_output(outputs: dict) -> str:
     return "" if declared else name
 
 
-def model_fields(description: dict) -> dict:
-    """``SimulationModel`` fields for a process description; raises ``RunnerError``.
+def model_fields(description: dict, warnings: list | None = None) -> dict:
+    """``SimulationModel`` fields for a process description; raises ``RunnerError`` listing every problem.
 
     Each input becomes a property of ``parameter_schema``, required unless
     ``minOccurs: 0``, an array when ``maxOccurs > 1``. ``tosca_*`` inputs are
-    TOSCA's own (seed, run, upload target) and stay out of the schema.
+    TOSCA's own (seed, run, upload target) and stay out of the schema. A
+    process that does not declare ``x-tosca.profile`` keeps syncing with
+    invalid ``x-ui`` dropped; those problems are appended to ``warnings``.
     """
+    problems = []
     if "async-execute" not in (description.get("jobControlOptions") or []):
-        raise RunnerError("The process does not offer asynchronous execution.")
+        problems.append("The process does not offer asynchronous execution.")
+    try:
+        extensions = profile.declarations(description)
+    except profile.ProfileError as exc:
+        problems += exc.problems
+        extensions = {}
+    claimed = description.get("x-tosca")
+    lenient = not (isinstance(claimed, dict) and "profile" in claimed)
+    warnings = [] if warnings is None else warnings
     properties, required, defaults, declared = {}, [], {}, {}
     for name, spec in _by_id(description.get("inputs")).items():
         if not isinstance(name, str) or not isinstance(spec, dict):
-            raise RunnerError("The process has an invalid input description.")
+            problems.append("The process has an invalid input description.")
+            continue
         min_occurs, max_occurs = spec.get("minOccurs", 1), spec.get("maxOccurs", 1)
         if not (isinstance(min_occurs, int) and min_occurs >= 0) or not (
             max_occurs == "unbounded" or (isinstance(max_occurs, int) and max_occurs >= 1)
         ):
-            raise RunnerError(f"Input {name!r} has invalid minOccurs / maxOccurs.")
+            problems.append(f"Input {name!r} has invalid minOccurs / maxOccurs.")
+            continue
         declared[name] = max_occurs
         if name.startswith("tosca_"):
             if name not in RESERVED_INPUTS:
-                raise RunnerError(f"Input {name!r} uses the reserved tosca_ prefix.")
+                problems.append(f"Input {name!r} uses the reserved tosca_ prefix.")
             continue
         schema = spec.get("schema") if isinstance(spec.get("schema"), dict) else {}
+        try:
+            # Keeps ``format`` and ``x-ui``; profile inputs get their fixed value schema.
+            schema = profile.input_schema(
+                name, schema, extensions, many=_many(max_occurs), warnings=warnings if lenient else None
+            )
+        except profile.ProfileError as exc:
+            problems += exc.problems
+            continue
         if _many(max_occurs):
             prop = {"type": "array", "items": schema}
             if min_occurs:
@@ -321,6 +344,7 @@ def model_fields(description: dict) -> dict:
         properties[name] = prop
         if min_occurs:
             required.append(name)
+    problems += _data_need_problems(extensions, description, properties, required, defaults, warnings)
     # The run form shows parameters in "x-order" (jsonb does not keep key order):
     # the order in which the process lists its inputs.
     parameter_schema = {
@@ -331,15 +355,20 @@ def model_fields(description: dict) -> dict:
     }
     if required:
         parameter_schema["required"] = required
-    try:
-        Draft202012Validator.check_schema(parameter_schema)
-    except SchemaError as exc:
-        raise RunnerError(f"The process inputs are not a valid JSON Schema: {exc.message}") from None
+    if not problems:
+        try:
+            Draft202012Validator.check_schema(parameter_schema)
+        except SchemaError as exc:
+            problems.append(f"The process inputs are not a valid JSON Schema: {exc.message}")
 
     push = "tosca_upload" in declared
     package_output = _package_output(_by_id(description.get("outputs")))
     if not push and not package_output:
-        raise RunnerError("The process has no tosca_upload input and no recognisable package output.")
+        problems.append("The process has no tosca_upload input and no recognisable package output.")
+    if problems:
+        error = RunnerError("; ".join(problems))
+        error.problems = problems
+        raise error
     return {
         "parameter_schema": parameter_schema,
         "default_parameters": defaults,
@@ -349,7 +378,59 @@ def model_fields(description: dict) -> dict:
         "package_output": package_output[:100],
         "package_transmission": "reference" if "reference" in (description.get("outputTransmission") or []) else "value",
         "process_inputs": declared,
+        "expected_outputs": extensions.get("outputs", []),
+        "reference_layers": extensions.get("referenceLayers", []),
+        "data_needs": extensions.get("dataNeeds", []),
     }
+
+
+def _data_need_problems(extensions, description, properties, required, defaults, warnings) -> list[str]:
+    """Check ``x-tosca.dataNeeds`` and the study area; drop each need's input from the user's schema.
+
+    The input of a data need only ever carries TOSCA's link (data-needs addendum
+    section 1), so it is never shown or accepted from a user.
+    """
+    problems = []
+    inputs = _by_id(description.get("inputs"))
+    for need in extensions.get("dataNeeds", []):
+        name = need["input"]
+        spec = inputs.get(name) if isinstance(inputs.get(name), dict) else {}
+        schema = spec.get("schema") if isinstance(spec.get("schema"), dict) else {}
+        if (
+            name.startswith("tosca_")
+            or schema.get("type") != "string"
+            or not isinstance(schema.get("contentMediaType"), str)
+            or _many(spec.get("maxOccurs", 1))
+        ):
+            problems.append(
+                f"x-tosca.dataNeeds {need['id']!r}: input {name!r} must be a declared string input "
+                "with contentMediaType that takes one value."
+            )
+        properties.pop(name, None)
+        defaults.pop(name, None)
+        if name in required:
+            required.remove(name)
+        if need["kind"] != "vector" and "tosca" in need["providers"]:
+            warnings.append(f"Data need {need['id']!r}: TOSCA cannot provide {need['kind']} data yet.")
+        elif "tosca" in need["providers"] and data_needs.delivery_format(need) is None:
+            message = (f"x-tosca.dataNeeds {need['id']!r}: TOSCA delivers none of the formats {need['formats']} "
+                       f"(it delivers {data_needs.GPKG_TYPE}, and {data_needs.GEOJSON_TYPE} when crs lists CRS84).")
+            (problems if need["providers"] == ["tosca"] else warnings).append(message)
+    areas = [
+        name for name, prop in properties.items()
+        if isinstance(prop.get("x-ui"), dict) and prop["x-ui"].get("role") == profile.STUDY_AREA
+    ]
+    if len(areas) > 1:
+        problems.append("At most one input may have x-ui.role study-area.")
+    for name in areas:
+        prop = properties[name]
+        types = set(prop["x-ui"].get("geometryTypes", profile.STUDY_AREA_TYPES))
+        if not (
+            prop.get("format") == "ogc-bbox"
+            or (prop.get("format") == "geojson-geometry" and types <= set(profile.STUDY_AREA_TYPES))
+        ):
+            problems.append(f"Input {name!r}: a study area is an ogc-bbox or a Polygon geojson-geometry, one value.")
+    return problems
 
 
 # -- execution ----------------------------------------------------------------------
@@ -361,19 +442,29 @@ def _qualified(value):
     return {"value": value} if isinstance(value, (dict, list)) else value
 
 
-def execute_request(job, *, upload: dict | None = None) -> dict:
+def execute_request(job, *, upload: dict | None = None, data: dict | None = None) -> dict:
     """The body of ``POST /processes/{id}/execution`` for a run job.
 
     ``upload`` (push) is the presigned PUT target; it is sent as
     ``tosca_upload: {"value": {"url", ...}}``, never as a top-level ``href``,
-    which a server would try to ``GET``.
+    which a server would try to ``GET``. ``data`` maps the inputs of data
+    needs TOSCA provides to ``{"href", "type"}`` links (inputs by reference);
+    the edits of those needs are already applied to the data, so their
+    ``feature-edits`` inputs are not sent.
     """
     run = job.run
     model = run.model
     declared = model.process_inputs or {}
+    data = data or {}
+    applied = {
+        name
+        for need in model.data_needs or []
+        if need["input"] in data
+        for name in profile.edits_inputs(model, need["id"])
+    }
     inputs = {}
     for name, value in run.parameters.items():
-        if name.startswith("tosca_"):
+        if name.startswith("tosca_") or name in applied or name in data:
             continue
         if isinstance(value, list) and _many(declared.get(name, 1)):
             inputs[name] = [_qualified(item) for item in value]
@@ -385,6 +476,7 @@ def execute_request(job, *, upload: dict | None = None) -> dict:
         inputs["tosca_run"] = {"value": {"key": run.key, "title": run.title, "job_id": str(job.pk)}}
     if "tosca_upload" in declared and upload is not None:
         inputs["tosca_upload"] = {"value": upload}
+    inputs.update(data)
     body = {"inputs": inputs, "response": "document"}
     if model.transfer_mode == "pull" and model.package_output:
         body["outputs"] = {model.package_output: {"transmissionMode": model.package_transmission}}
@@ -473,6 +565,21 @@ def _results_url(status_url: str) -> str:
     except ValueError:
         raise RunnerError(UNFETCHABLE) from None
     return urlunsplit((parts.scheme, parts.netloc, parts.path.rstrip("/") + "/results", "", ""))
+
+
+def fetch_reference(runner, href: str, target: Path) -> None:
+    """Download a process's reference package (``x-tosca.reference.href``) to ``target``.
+
+    Same size rule as result pulls, but a short budget of its own, and the
+    link (and every redirect) must stay on the runner's own origin: no result hosts.
+    """
+    url = _join(runner.base_url + "/", href)
+    if not on_runner_origin(runner, url):
+        raise RunnerError("The reference package is not on the runner's own address.")
+    deadline = monotonic() + REFERENCE_DEADLINE_SECONDS
+    response = _open(runner, url, deadline=deadline, accept="*/*")
+    _expect_ok(response)
+    _save(response, target, PackageLimits.from_settings().max_package_bytes, deadline)
 
 
 def fetch_package(job, target: Path) -> None:

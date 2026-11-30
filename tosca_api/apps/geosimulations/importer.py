@@ -83,6 +83,7 @@ def import_package(
     skip_existing: bool = False,
     into_run: SimulationRun | None = None,
     into_comparison: SimulationComparison | None = None,
+    required_outputs=(),
     limits: PackageLimits | None = None,
 ) -> ImportResult:
     """Validate ``source`` (directory or ``.zip``) and import it as a run or comparison of ``organization``.
@@ -92,6 +93,8 @@ def import_package(
     run that was started in TOSCA and is waiting for its package (runner jobs);
     the package must be a run of that run's model with that run's key.
     ``into_comparison`` does the same for a comparison users started.
+    ``required_outputs`` (with ``into_run``): roles the package must contain;
+    checked before anything is imported.
     ``visibility`` (``public`` / ``organization`` / ``private``) is who reads the
     new run or comparison once published (default ``organization``), independent
     of the model's; a model the import creates is organization-only. Raises
@@ -115,7 +118,7 @@ def import_package(
             visibility=visibility or SimulationRun.Visibility.ORGANIZATION,
         )
         if into_run is not None:
-            return importer.fill(into_run)
+            return importer.fill(into_run, required_outputs)
         if into_comparison is not None:
             return importer.fill_comparison(into_comparison)
         return importer.run(replace=replace)
@@ -183,7 +186,7 @@ class _PackageImporter:
             warnings=tuple(self.warnings),
         )
 
-    def fill(self, run: SimulationRun) -> ImportResult:
+    def fill(self, run: SimulationRun, required_outputs=()) -> ImportResult:
         """Import the package into ``run``, a run started in TOSCA (no new run row)."""
         if self.package.kind != "run":
             raise PackageImportError("A started run needs a run package, not a comparison package.")
@@ -195,6 +198,10 @@ class _PackageImporter:
             raise PackageImportError(
                 f"The package is for run {self.manifest['run']['key']!r}, expected {run.key!r}."
             )
+        present = {output["role"] for output in self.manifest["outputs"]}
+        missing = [role for role in required_outputs if role not in present]
+        if missing:
+            raise PackageImportError("The runner's package lacks the declared outputs: " + ", ".join(missing))
         try:
             with transaction.atomic():
                 run = SimulationRun.objects.select_for_update().get(pk=run.pk)
@@ -308,7 +315,7 @@ class _PackageImporter:
         runs = []
         for side in ("baseline", "candidate"):
             run_key = info[side]["run_key"]
-            run = SimulationRun.objects.filter(model=model, key=run_key).first()
+            run = SimulationRun.objects.filter(model=model, key=run_key, reference_of__isnull=True).first()
             if run is None:
                 raise PackageImportError(
                     f"The {side} run {run_key!r} of {model.key!r} does not exist; import it first."
@@ -357,6 +364,8 @@ class _PackageImporter:
         existing = SimulationRun.objects.filter(model=model, key=self.manifest["run"]["key"]).first()
         if existing is None:
             return
+        if model.reference_run_id == existing.pk:
+            raise PackageImportError(f"Run key {existing.key!r} is taken by the model's reference data.")
         if not replace:
             raise PackageImportError(
                 f"Run {existing.key!r} already exists for {model.key!r}; "

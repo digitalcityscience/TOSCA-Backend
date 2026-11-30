@@ -77,7 +77,7 @@ def _run_data(run: SimulationRun, package_name: str, checksum: str) -> dict:
 
 
 def export_seed(model: SimulationModel, destination: str | Path) -> tuple[Path, tuple[dict, ...]]:
-    """Export ``model`` and every complete run with an archived source package."""
+    """Export ``model`` and every complete run with an archived source package (not its reference run)."""
     destination = Path(destination)
     if destination.suffix.lower() != ".zip":
         destination.mkdir(parents=True, exist_ok=True)
@@ -85,7 +85,7 @@ def export_seed(model: SimulationModel, destination: str | Path) -> tuple[Path, 
     else:
         destination.parent.mkdir(parents=True, exist_ok=True)
 
-    runs = model.runs.select_related("source_package").order_by("created_at")
+    runs = model.runs.filter(reference_of__isnull=True).select_related("source_package").order_by("created_at")
     omitted: list[dict] = []
     exported: list[dict] = []
     with tempfile.TemporaryDirectory(prefix="geosim-seed-export-") as staging_name:

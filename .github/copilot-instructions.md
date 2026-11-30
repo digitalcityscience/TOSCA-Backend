@@ -8,7 +8,7 @@ Read every rule here before writing a single line of code.
 ## 1. PROJECT IDENTITY
 
 **What it is:** A Django-based geospatial data management backend.
-**Not:** A generic admin panel. Not a Celery/React app. Not a QGIS plugin.
+**Not:** A generic admin panel. Not a React app (Celery + Redis is an optional task backend, `TOSCA_TASK_BACKEND`). Not a QGIS plugin.
 
 **Stack:**
 - Python 3.x, Django 4.x, Django REST Framework
@@ -229,7 +229,7 @@ If a task depends on a previous ⬜ task, stop and say which task must be done f
 
 - Touch `tosca_api/apps/authentication/`
 - Modify existing migrations
-- Add Celery (use Django-Q if async is needed — see Phase 6)
+- Make Celery or Redis required (they are an optional task backend, `TOSCA_TASK_BACKEND=celery`; the default database mode must keep working without them)
 - Add Bootstrap, Tailwind, or any CSS framework
 - Import GeoServer client directly in views or templates
 - Write `except Exception: pass`

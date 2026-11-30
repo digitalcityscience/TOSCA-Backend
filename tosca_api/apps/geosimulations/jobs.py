@@ -42,10 +42,10 @@ from jsonschema import Draft202012Validator
 
 from tosca_api.apps.core.models import MediaAsset
 
-from . import ogc_runner, storage
+from . import data_needs, ogc_runner, profile, storage
 from .importer import PackageImportError, import_package
 from .models import SimulationComparison, SimulationJob, SimulationModel, SimulationRun, SimulationRunner
-from .packages import PackageValidationError
+from .packages import PackageValidationError, open_package
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +107,8 @@ def parameter_errors(model: SimulationModel, parameters: dict) -> list[str]:
         return []
     validator = Draft202012Validator(model.parameter_schema)
     return [
-        f"{'.'.join(str(part) for part in error.absolute_path) or 'parameters'}: {error.message}"
+        # jsonschema quotes the whole value in its message; a 500-item list is not a message.
+        f"{'.'.join(str(part) for part in error.absolute_path) or 'parameters'}: {error.message[:300]}"
         for error in sorted(validator.iter_errors(parameters), key=lambda error: list(error.absolute_path))
     ]
 
@@ -121,7 +122,11 @@ def resolve_parameters(model: SimulationModel, parameters: dict) -> dict:
     if not isinstance(parameters, dict):
         raise RunSubmissionError("Parameters must be a JSON object.")
     resolved = {**(model.default_parameters or {}), **parameters}
-    errors = parameter_errors(model, resolved)
+    errors = (
+        parameter_errors(model, resolved)
+        or profile.value_errors(model, resolved)
+        or data_needs.created_feature_errors(model, resolved)
+    )
     if errors:
         raise RunSubmissionError("Invalid parameters: " + "; ".join(errors), errors=errors)
     return resolved
@@ -131,6 +136,10 @@ def _require_runner(model: SimulationModel, seed: int | None = None):
     runner = model.runner
     if runner is None or not runner.is_active:
         raise RunnerUnavailable(f"Simulation model {model.key!r} has no active runner.")
+    if missing := data_needs.missing_bindings(model):
+        raise RunnerUnavailable(
+            f"Simulation model {model.key!r} needs data TOSCA is not set up to provide: {', '.join(missing)}."
+        )
     if seed is not None and runner.is_ogc and not model.accepts_seed:
         raise RunSubmissionError(f"Simulation model {model.key!r} does not accept a seed.")
     return runner
@@ -158,6 +167,7 @@ def submit_run(
             # UTC, labelled: the server cannot know the visitor's timezone.
             title=title or f"{model.title} — {started:%Y-%m-%d %H:%M} UTC",
             model_version=model.runner_version,
+            reference_version=data_needs.data_version(model),
             parameters=resolved,
             seed=seed,
             visibility=visibility,
@@ -172,11 +182,16 @@ def submit_run(
 
 
 def find_reusable_run(readable_runs, model: SimulationModel, parameters: dict, seed: int | None):
-    """A readable run of ``model`` with the same resolved parameters, seed and version.
+    """A readable run of ``model`` with the same resolved parameters, seed, version and data version.
+
+    The data version is the reference data version, plus the bindings and bound
+    layers TOSCA provides data from (``data_needs.data_version``).
 
     Finished runs come first, then runs still in progress; failed runs never.
     """
-    params_hash = SimulationRun.compute_params_hash(model.key, model.runner_version, parameters)
+    params_hash = SimulationRun.compute_params_hash(
+        model.key, model.runner_version, parameters, data_needs.data_version(model)
+    )
     complete = [ExecutionState.SUCCEEDED, ExecutionState.IMPORTED]
     return (
         readable_runs.filter(
@@ -395,20 +410,99 @@ def sync_runner_models(runner) -> list[SimulationModel]:
 
 def _sync_ogc_models(runner) -> list[SimulationModel]:
     # Every process is checked before any model changes.
+    # Each model gets ``sync_warnings``: input x-ui dropped from a process without x-tosca.profile.
     found = []
     for model in SimulationModel.objects.filter(runner=runner):
         description = ogc_runner.describe_process(runner, model.key)
         if description is None:
             continue
+        model.sync_warnings = []
         try:
-            found.append((model, ogc_runner.model_fields(description)))
+            found.append((model, ogc_runner.model_fields(description, model.sync_warnings), description))
         except ogc_runner.RunnerError as exc:
             raise ogc_runner.RunnerError(f"Process {model.key!r}: {exc}") from None
-    for model, fields in found:
+    reference_errors = []
+    for model, fields, description in found:
         for name, value in fields.items():
             setattr(model, name, value)
-        model.save()
-    return [model for model, _ in found]
+        model.save(update_fields=[*fields, "updated_at"])
+        if model.data_bindings.exists():
+            try:
+                data_needs.recheck(model)
+            except Exception as exc:  # the bindings keep their flags; the next sync tries again
+                logger.warning("Data bindings of %s failed: %s", model.key, exc)
+                reference_errors.append(f"Process {model.key!r}: data bindings: {public_error(str(exc))}")
+        reference = profile.declarations(description).get("reference")
+        model.refresh_from_db(fields=["reference_run", "reference_version"])
+        if model.reference_version.startswith(data_needs.BOUND_VERSION) or data_needs.reference_bindings(model):
+            pass  # built from data bindings, which win over the runner's reference package
+        elif reference and (reference["version"] != model.reference_version or model.reference_run_id is None):
+            try:
+                sync_reference_run(model, reference)
+            except Exception as exc:  # the old reference run stays; the next sync tries again
+                logger.warning("Reference package of %s failed: %s", model.key, _without_signatures(str(exc)))
+                reference_errors.append(f"Process {model.key!r}: reference package: {public_error(str(exc))}")
+        elif not reference and (model.reference_run_id or model.reference_version):
+            drop_reference_run(model)
+    if reference_errors:
+        raise ogc_runner.RunnerError("; ".join(reference_errors))
+    return [model for model, _, _ in found]
+
+
+def sync_reference_run(model: SimulationModel, reference: dict) -> SimulationRun:
+    """Download ``x-tosca.reference`` from the model's runner and import it as the model's hidden reference run."""
+    with tempfile.TemporaryDirectory(prefix="geosim-reference-") as staging:
+        package = Path(staging) / "package.zip"
+        ogc_runner.fetch_reference(model.runner, reference["href"], package)
+        return install_reference_run(model, package, reference["version"], model.reference_layers or [])
+
+
+def install_reference_run(model: SimulationModel, package: Path, version: str, layers: list[dict]) -> SimulationRun:
+    """Import ``package`` as the model's hidden reference run, data version ``version``.
+
+    The package must be a run package of this model holding ``layers``
+    (``profile.reference_package_errors``); it replaces the previous
+    reference run in one transaction under the model's row lock, so a failure
+    keeps the old one and concurrent syncs take turns. Used for the runner's
+    package and for one built from data bindings (``data_needs.rebuild_reference``).
+    """
+    with open_package(package) as validated:
+        manifest = validated.manifest
+        if validated.kind != "run" or manifest["model"]["key"] != model.key:
+            raise PackageImportError(f"The reference package must be a run package of model {model.key!r}.")
+        problems = profile.reference_package_errors(layers, validated)
+    if problems:
+        raise PackageImportError("; ".join(problems))
+    with transaction.atomic():
+        locked = SimulationModel.objects.select_for_update().get(pk=model.pk)
+        if locked.reference_run is not None:
+            locked.reference_run.delete()  # its files go after commit (signals.delete_stored_object)
+        key = manifest["run"]["key"]
+        if SimulationRun.objects.filter(model=model, key=key).exists():
+            raise PackageImportError(f"Run key {key!r} of the reference package is already taken.")
+        run = SimulationRun.objects.create(
+            model=model,
+            key=key,
+            title=manifest["run"]["title"],
+            visibility=SimulationRun.Visibility.PRIVATE,
+            execution_state=ExecutionState.QUEUED,
+        )
+        import_package(package, organization=model.organization, into_run=run)
+        locked.reference_run, locked.reference_version = run, version
+        locked.save(update_fields=["reference_run", "reference_version", "updated_at"])
+    model.reference_run, model.reference_version = run, version
+    return run
+
+
+def drop_reference_run(model: SimulationModel) -> None:
+    """Remove the model's reference run and version (its files go after commit)."""
+    with transaction.atomic():
+        locked = SimulationModel.objects.select_for_update().get(pk=model.pk)
+        if locked.reference_run is not None:
+            locked.reference_run.delete()
+        locked.reference_run, locked.reference_version = None, ""
+        locked.save(update_fields=["reference_run", "reference_version", "updated_at"])
+    model.reference_run, model.reference_version = None, ""
 
 
 # -- worker queue ---------------------------------------------------------------
@@ -460,7 +554,7 @@ def process_job(job: SimulationJob) -> None:
         try:
             if job.state == State.WAITING:
                 check_waiting(job)
-            else:
+            elif _export_data(job):
                 dispatch(job)
         except Exception as exc:  # one bad job must not stop the worker or a drain
             logger.exception("Dispatching simulation job %s failed unexpectedly", job.pk)
@@ -469,6 +563,37 @@ def process_job(job: SimulationJob) -> None:
         import_uploaded_package(job)
     elif job.state in SimulationJob.AT_RUNNER_STATES and job.runner.is_ogc:
         poll_job(job)
+
+
+def _export_data(job: SimulationJob) -> bool:
+    """Export the data TOSCA provides for a run at an OGC runner, before ``dispatch`` locks the runner.
+
+    The export commits its own steps and keeps within
+    ``data_needs.export_budget_seconds`` (below ``lock_timeout_seconds``), so
+    no other worker claims the job meanwhile. False when the job failed.
+    """
+    if job.comparison_id or not job.runner.is_ogc:
+        return True
+    try:
+        data_needs.export_for_job(job)
+    except data_needs.DataExportError as exc:
+        with transaction.atomic():
+            current = _locked_pending(job)
+            if current is not None:
+                current.attempts += 1
+                _fail(current, f"Data export failed: {exc}")
+        return False
+    return True
+
+
+def _locked_pending(job: SimulationJob) -> SimulationJob | None:
+    """The job, row-locked and read again, while it is still pending and claimed by this worker; else ``None``."""
+    return (
+        SimulationJob.objects.select_for_update(of=("self",))
+        .select_related("run__model", "comparison", "runner")
+        .filter(pk=job.pk, state=State.PENDING, locked_by=job.locked_by, locked_at=job.locked_at)
+        .first()
+    )
 
 
 def default_worker_id() -> str:
@@ -545,6 +670,10 @@ def dispatch(job: SimulationJob) -> None:
     # the runner meanwhile.
     with transaction.atomic():
         runner = SimulationRunner.objects.select_for_update(no_key=True).get(pk=job.runner_id)
+        # Another worker may have claimed the job meanwhile (a stale lock): only the holder sends it.
+        job = _locked_pending(job)
+        if job is None:
+            return
         job.runner = runner
         busy = SimulationJob.objects.filter(runner=runner, state__in=SimulationJob.AT_RUNNER_STATES).count()
         if busy >= runner.max_concurrent_jobs:
@@ -595,6 +724,10 @@ def _dispatch_ogc(job: SimulationJob, runner) -> None:
         return
     model = job.run.model
     try:
+        data = data_needs.inputs_for_job(job)  # exported before the runner was locked (_export_data)
+        if data is None:  # the bindings changed since: export again
+            _release(job, available_at=timezone.now())
+            return
         upload = None
         if model.transfer_mode == "push":
             upload_url = storage.presigned_upload_url(
@@ -604,7 +737,11 @@ def _dispatch_ogc(job: SimulationJob, runner) -> None:
                 expires_in=runner.timeout_minutes * 60,
             )
             upload = _upload_target(upload_url, runner)
-        status_url, runner_job_id = ogc_runner.execute(job, ogc_runner.execute_request(job, upload=upload))
+        status_url, runner_job_id = ogc_runner.execute(job, ogc_runner.execute_request(job, upload=upload, data=data))
+    except data_needs.DataExportError as exc:
+        job.attempts += 1
+        _fail(job, f"Data export failed: {exc}")
+        return
     except ogc_runner.RunnerError as exc:
         # The process may have run: sending it again could run it twice.
         job.attempts += 1
@@ -695,6 +832,7 @@ def _fail(job: SimulationJob, error: str) -> None:
         logger.warning("Simulation job %s failed: %s", job.pk, _without_signatures(error))
     error = shown
     now = timezone.now()
+    data_needs.remove_exports(job)
     job.state = State.FAILED
     job.error = error
     job.finished_at = now
@@ -927,7 +1065,12 @@ def handle_callback(job_id, token: str, report: dict) -> SimulationJob:
 def import_uploaded_package(job: SimulationJob) -> None:
     """Import the runner's package into the job's run or comparison, then remove the upload."""
     owner = job.owner
-    target = {"into_comparison": owner} if job.comparison_id else {"into_run": owner}
+    if job.comparison_id:
+        target = {"into_comparison": owner}
+    else:
+        # Checked against the manifest before anything is imported (x-tosca.outputs).
+        required = [output["role"] for output in owner.model.expected_outputs or [] if output.get("required")]
+        target = {"into_run": owner, "required_outputs": required}
     try:
         with tempfile.TemporaryDirectory(prefix="geosim-job-") as staging:
             package = Path(staging) / "package.zip"
@@ -951,8 +1094,13 @@ def import_uploaded_package(job: SimulationJob) -> None:
     job.state = State.SUCCEEDED
     job.finished_at = timezone.now()
     job.message = "; ".join(result.warnings)[:500]
+    data_needs.remove_exports(job)
     job.locked_by, job.locked_at = "", None
     job.save()
+    _remove_upload(job)
+
+
+def _remove_upload(job: SimulationJob) -> None:
     try:
         storage.delete(UPLOAD_ALIAS, job.upload_path)
     except Exception:

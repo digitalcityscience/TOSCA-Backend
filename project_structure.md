@@ -131,33 +131,50 @@ apps/
 
 ```toml
 [project]
-name = "tosca-web-api"
+name = "tosca_api"
 version = "0.1.0"
 description = "TOSCA-Web API - Backend for geospatial web applications"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 
 dependencies = [
-    "django>=5.1",
+    "django>=5.2.16,<5.3",
     "djangorestframework>=3.15.0",
+    "djangorestframework-gis>=1.2.0",
+    "drf-spectacular>=0.29.0",
     "django-environ>=0.11.0",
+    "django-allauth==65.14.1",
+    "dj-rest-auth>=7.0.1",
     "python-keycloak>=4.0.0",
-    "pyjwt[crypto]>=2.8.0",
+    "pyjwt[crypto]>=2.13.0",
     "psycopg[binary]>=3.2.0",
-    "redis>=5.0.0",
-    "celery>=5.4.0",
+    "sqlalchemy>=2.0",
+    "django-storages[s3]>=1.14.6",
+    "boto3>=1.42.0",
+    "geoserver-rest",          # vendored submodule: vendor/geoserver-rest
+    "jsonschema>=4.26.0",
+    "gunicorn>=22.0.0",
+    "whitenoise>=6.7.0",
+    # ... see pyproject.toml for the full list
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.0.0",
+    "pytest>=9.0.3",
     "pytest-django>=4.8.0",
     "ruff>=0.5.0",
     "mypy>=1.11.0",
+    "pre-commit>=4.0.0",
+]
+
+# Optional task backend (TOSCA_TASK_BACKEND=celery); the default install has neither.
+celery = [
+    "celery>=5.5.0",
+    "redis>=5.2.0",
 ]
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py314"
 ```
 
 ## Quick Start

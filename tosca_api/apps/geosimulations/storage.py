@@ -105,6 +105,22 @@ def presigned_upload_url(alias: str, name: str, *, content_type: str, expires_in
     )
 
 
+def presigned_download_url(alias: str, name: str, *, expires_in: int) -> str:
+    """A read-only URL for one object that a runner can ``GET`` without TOSCA credentials.
+
+    Like ``presigned_upload_url``, signed for the endpoint TOSCA's worker uses.
+    S3 signatures last at most 7 days.
+    """
+    storage = storages[alias]
+    if not _s3(storage):
+        raise UploadUrlUnavailable("Runner downloads need S3 storage.")
+    return storage.connection.meta.client.generate_presigned_url(
+        "get_object",
+        Params={"Bucket": storage.bucket_name, "Key": _key(storage, name)},
+        ExpiresIn=min(expires_in, 7 * 24 * 3600),
+    )
+
+
 def download_to(alias: str, name: str, target: Path) -> None:
     """Copy a stored object to a local file."""
     with storages[alias].open(name, "rb") as source, target.open("wb") as handle:

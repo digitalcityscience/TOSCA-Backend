@@ -6,7 +6,7 @@ from django.db import transaction
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 
-from .models import SimulationAsset, SimulationComparison, SimulationRun
+from .models import SimulationAsset, SimulationComparison, SimulationDataBinding, SimulationJob, SimulationModel, SimulationRun
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +25,35 @@ def delete_stored_object(sender, instance: SimulationAsset, **kwargs) -> None:
 
     # After commit only: a rolled-back delete must keep its file.
     transaction.on_commit(delete)
+
+
+@receiver(post_delete, sender=SimulationJob)
+def delete_data_exports(sender, instance: SimulationJob, **kwargs) -> None:
+    """A deleted job (or run) takes its data exports along, after commit like assets."""
+    from . import data_needs
+
+    job = SimulationJob(pk=instance.pk, data_exports=[dict(record) for record in instance.data_exports or []])
+    if any(record.get("path") for record in job.data_exports):
+        transaction.on_commit(lambda: data_needs.remove_exports(job))
+
+
+@receiver(post_delete, sender=SimulationDataBinding)
+def follow_removed_binding(sender, instance: SimulationDataBinding, **kwargs) -> None:
+    """A removed binding (also when its Layer is deleted) no longer feeds the reference layer: rebuild or drop it."""
+    model_id = instance.model_id
+
+    def rebuild() -> None:
+        from . import data_needs
+
+        model = SimulationModel.objects.filter(pk=model_id).first()
+        if model is None:
+            return
+        try:
+            data_needs.rebuild_reference(model)
+        except Exception:  # the delete already committed; "data changed" tries again
+            logger.exception("Rebuilding the reference layer of %s after a removed data binding failed", model.key)
+
+    transaction.on_commit(rebuild)
 
 
 @receiver(pre_save, sender=SimulationRun)

@@ -1,6 +1,6 @@
 """JSON mappings of the OGC API – Processes facade (Part 1: Core 1.0), as pure functions.
 
-Nothing here touches the request, the policy or storage; ``ogc_api`` supplies
+Nothing here touches the request, the policy or storage; ``views`` supplies
 absolute URLs and expiring file links, so every mapping can be tested alone.
 """
 
@@ -10,30 +10,17 @@ from dataclasses import dataclass, field
 
 from django.core.exceptions import ObjectDoesNotExist
 
-from .models import SimulationModel, SimulationRun
+from tosca_api.apps.geosimulations import profile
+from tosca_api.apps.geosimulations.models import SimulationModel, SimulationRun
+from tosca_api.apps.ogcapi.core import REL, link
 
 CONF = "http://www.opengis.net/spec/ogcapi-processes-1/1.0/conf/"
 CONFORMANCE_CLASSES = [CONF + name for name in ("core", "ogc-process-description", "json", "oas30", "job-list")]
-REL = "http://www.opengis.net/def/rel/ogc/1.0/"
 EXCEPTIONS = "http://www.opengis.net/def/exceptions/ogcapi-processes-1/1.0/"
-OPENAPI_TYPE = "application/vnd.oai.openapi+json;version=3.0"
 
 NO_SUCH_PROCESS = EXCEPTIONS + "no-such-process"
 NO_SUCH_JOB = EXCEPTIONS + "no-such-job"
 RESULT_NOT_READY = EXCEPTIONS + "result-not-ready"
-
-#: ``type`` of exceptions without a process-specific URI: the HTTP status semantics (RFC 9110).
-STATUS_TYPES = {
-    400: "https://www.rfc-editor.org/rfc/rfc9110#section-15.5.1",
-    401: "https://www.rfc-editor.org/rfc/rfc9110#section-15.5.2",
-    403: "https://www.rfc-editor.org/rfc/rfc9110#section-15.5.4",
-    404: "https://www.rfc-editor.org/rfc/rfc9110#section-15.5.5",
-    406: "https://www.rfc-editor.org/rfc/rfc9110#section-15.5.7",
-    409: "https://www.rfc-editor.org/rfc/rfc9110#section-15.5.10",
-    415: "https://www.rfc-editor.org/rfc/rfc9110#section-15.5.16",
-    429: "https://www.rfc-editor.org/rfc/rfc6585#section-4",
-    500: "https://www.rfc-editor.org/rfc/rfc9110#section-15.6.1",
-}
 
 #: Reserved inputs TOSCA adds to every process; all other names are model parameters.
 SEED, TITLE, VISIBILITY = "tosca_seed", "tosca_title", "tosca_visibility"
@@ -47,21 +34,6 @@ STATUS_STATES = {
     "failed": [SimulationRun.ExecutionState.FAILED],
 }
 _STATE_STATUS = {state: status for status, states in STATUS_STATES.items() for state in states}
-
-
-def link(href: str, rel: str, *, type: str = "application/json", title: str | None = None) -> dict:
-    data = {"href": href, "rel": rel, "type": type}
-    if title:
-        data["title"] = title
-    return data
-
-
-def exception_body(status: int, *, title: str, detail: str | None = None, type: str | None = None, **extra) -> dict:
-    """The OGC exception document (RFC 7807 shaped); ``type`` is the only required member."""
-    body = {"type": type or STATUS_TYPES.get(status, STATUS_TYPES[500]), "title": title, "status": status}
-    if detail:
-        body["detail"] = detail
-    return {**body, **extra}
 
 
 # -- processes ------------------------------------------------------------------
@@ -140,6 +112,7 @@ def process_description(model: SimulationModel, *, self_href: str, execute_href:
         **_process_head(model),
         "inputs": process_inputs(model),
         "outputs": process_outputs(output_specs),
+        **profile.process_extras(model),  # x-tosca: expected outputs and reference layers
         "links": [
             link(self_href, "self", title="Process description"),
             link(execute_href, REL + "execute", title="Execute the process"),
