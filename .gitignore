@@ -25,3 +25,5 @@ media/
 .vscode/
 .idea/
 .DS_Store
+
+.scratch/
