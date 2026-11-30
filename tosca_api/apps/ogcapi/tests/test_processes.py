@@ -9,17 +9,16 @@ from django.core.cache import cache
 from django.test import override_settings
 from rest_framework.test import APIClient
 
-from tosca_api.apps.geosimulations import ogc_mapping
 from tosca_api.apps.geosimulations.models import (
     SimulationOutput,
     SimulationRun,
     SimulationRunner,
     Status,
 )
-from tosca_api.apps.geosimulations.ogc_api import OgcExecuteThrottle
-
-from .helpers import asset, org, simulation_model, simulation_run
-from .test_run_api import QUOTAS
+from tosca_api.apps.geosimulations.tests.helpers import asset, org, simulation_model, simulation_run
+from tosca_api.apps.geosimulations.tests.test_run_api import QUOTAS
+from tosca_api.apps.ogcapi.core import OgcExecuteThrottle
+from tosca_api.apps.ogcapi.processes import mapping as ogc_mapping
 
 pytestmark = pytest.mark.django_db
 
@@ -228,6 +227,18 @@ def test_runs_switched_off_hides_the_processes(model, django_user_model):
         assert client.get(BASE + "processes").json()["processes"] == []
         assert client.get(BASE + "processes/hamburg-bike-abm").status_code == 404
         assert _execute(client).status_code == 404
+
+
+def test_process_description_carries_the_profile_declarations(model, django_user_model):
+    client, _ = _client(django_user_model, "partner")
+    assert "x-tosca" not in client.get(BASE + "processes/hamburg-bike-abm").json()
+
+    model.expected_outputs = [{"role": "bike_flow", "kind": "vector_layer", "title": "Cyclists per segment"}]
+    model.save()
+
+    declared = client.get(BASE + "processes/hamburg-bike-abm").json()["x-tosca"]
+    assert declared["outputs"] == model.expected_outputs
+    assert "reference" not in declared  # the runner's own link stays internal
 
 
 def test_process_description(model, dcs, django_user_model):

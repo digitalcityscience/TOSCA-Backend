@@ -7,6 +7,7 @@ Every admin is row-scoped to the caller's organization.
 """
 
 import json
+import logging
 import tempfile
 from pathlib import Path
 
@@ -20,8 +21,10 @@ from django.urls import path, reverse
 from django.utils.html import format_html
 
 from tosca_api.apps.authentication.role_sync import org_role_level
+from tosca_api.apps.catalog_api.services.v1.visibility_service import CatalogViewer, visible_to
 from tosca_api.apps.external_catalog.admin import OrganizationOwnedAdminMixin
 from tosca_api.apps.geocontext.widgets import EditorJsWidget
+from tosca_api.apps.geodata_providers.models import Layer
 from tosca_api.apps.organizations.models import Organization
 from tosca_api.apps.organizations.permissions import (
     OrgScopedAdminMixin,
@@ -29,11 +32,12 @@ from tosca_api.apps.organizations.permissions import (
     resolve_write_organization,
 )
 
-from . import jobs
+from . import data_needs, jobs
 from .importer import PackageImportError, import_package
 from .models import (
     SimulationAsset,
     SimulationComparison,
+    SimulationDataBinding,
     SimulationJob,
     SimulationModel,
     SimulationOutput,
@@ -41,6 +45,8 @@ from .models import (
     SimulationRunner,
 )
 from .packages import PackageValidationError
+
+logger = logging.getLogger(__name__)
 
 
 def _pretty_json(value) -> str:
@@ -115,6 +121,27 @@ class SimulationRunInline(admin.TabularInline):
         return False
 
 
+class SimulationDataBindingInline(admin.StackedInline):
+    """A TOSCA layer that provides one of the process's data needs (x-tosca.dataNeeds).
+
+    Saving checks it against the real table; a valid one also rebuilds the
+    model's reference layer from it.
+    """
+
+    model = SimulationDataBinding
+    fields = ("need_id", "layer", "id_column", "attribute_map", "value_maps", "is_valid", "validation_message")
+    readonly_fields = ("is_valid", "validation_message")
+    extra = 0
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "layer":
+            _roles, org_slug, exempt = get_request_org_context(request)
+            readable = visible_to(CatalogViewer(org_slug=org_slug or None, exempt=bool(exempt)))
+            layers = Layer.objects.select_related("workspace")
+            kwargs["queryset"] = layers if readable is None or request.user.is_superuser else layers.filter(readable)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+
 @admin.register(SimulationModel)
 class SimulationModelAdmin(OrganizationOwnedAdminMixin, admin.ModelAdmin):
     form = SimulationModelAdminForm
@@ -122,7 +149,8 @@ class SimulationModelAdmin(OrganizationOwnedAdminMixin, admin.ModelAdmin):
     list_filter = ("status", "visibility", "run_access", "organization")
     search_fields = ("title", "key", "summary")
     raw_id_fields = ("preview_image",)
-    inlines = [SimulationRunInline]
+    inlines = [SimulationDataBindingInline, SimulationRunInline]
+    actions = ["data_changed"]
     readonly_fields = (
         "id",
         "parameter_schema_display",
@@ -174,6 +202,42 @@ class SimulationModelAdmin(OrganizationOwnedAdminMixin, admin.ModelAdmin):
             if not exempt:
                 kwargs["queryset"] = SimulationRunner.objects.filter(organization__slug=org_slug)
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def save_formset(self, request, form, formset, change):
+        if formset.model is not SimulationDataBinding:
+            return super().save_formset(request, form, formset, change)
+        bindings = formset.save(commit=False)
+        for binding in formset.deleted_objects:
+            binding.delete()
+        for binding in bindings:  # checked against the table by the form (SimulationDataBinding.clean)
+            binding.is_valid, binding.validation_message = True, ""
+            binding.save()
+        if bindings or formset.deleted_objects:
+            self._rebuild_reference(request, form.instance)
+
+    def _rebuild_reference(self, request, model: SimulationModel) -> None:
+        try:
+            data_needs.rebuild_reference(model)
+        except Exception as exc:  # the bindings stay; "data changed" tries again
+            logger.exception("Building the reference layer of %s from its data bindings failed", model.key)
+            self.message_user(
+                request,
+                f"{model.key}: the reference layer could not be built: {jobs.public_error(str(exc)) or exc.__class__.__name__}",
+                messages.ERROR,
+            )
+
+    @admin.action(description="Data of the bound layers changed: check the bindings again and rebuild the reference layer")
+    def data_changed(self, request, queryset):
+        for model in queryset:
+            try:
+                data_needs.recheck(model, touch=True)
+            except Exception as exc:
+                logger.exception("Checking the data bindings of %s failed", model.key)
+                self.message_user(request, f"{model.key}: {jobs.public_error(str(exc))}", messages.ERROR)
+                continue
+            invalid = model.data_bindings.filter(is_valid=False).count()
+            level = messages.WARNING if invalid else messages.SUCCESS
+            self.message_user(request, f"{model.key}: bindings checked, {invalid} invalid; finished runs are not reused.", level)
 
     @admin.display(description="Runs (all statuses)", ordering="_run_count")
     def run_count(self, obj: SimulationModel) -> int:
@@ -528,20 +592,18 @@ class SimulationRunnerAdmin(OrganizationOwnedAdminMixin, admin.ModelAdmin):
 
     @admin.action(description="Copy parameter schemas and versions from the selected runners")
     def sync_models(self, request, queryset):
-        import requests
-
-        from . import ogc_runner
-
         for runner in queryset:
             try:
                 models = jobs.sync_runner_models(runner)
-            except (
-                requests.RequestException, ValueError, ogc_runner.RunnerError, ogc_runner.TemporaryRunnerError
-            ) as exc:
-                self.message_user(request, f"{runner.name}: {exc}", messages.ERROR)
+            except Exception as exc:  # one broken runner must not stop the others
+                logger.exception("Syncing runner %s failed", runner.pk)
+                self.message_user(request, f"{runner.name}: {str(exc) or exc.__class__.__name__}", messages.ERROR)
                 continue
             names = ", ".join(f"{model.key} {model.runner_version}" for model in models) or "no matching models"
             self.message_user(request, f"{runner.name}: {names}")
+            for model in models:
+                for warning in getattr(model, "sync_warnings", ()):
+                    self.message_user(request, f"{runner.name}: {model.key}: {warning}", messages.WARNING)
 
     def save_model(self, request, obj, form, change):
         # OrganizationOwnedAdminMixin would set created_by, which runners do not have.

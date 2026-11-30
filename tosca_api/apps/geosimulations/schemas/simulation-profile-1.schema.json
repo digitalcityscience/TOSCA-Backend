@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tosca:simulation-profile-1",
+  "title": "TOSCA simulation profile 1",
+  "description": "The x-ui (per input) and x-tosca (per process) vocabulary of profile 1, and the fixed value schemas of the feature-select and feature-edits inputs. See docs/development/geosimulations-simulation-profile.md. Every $ref here is local.",
+  "$defs": {
+    "widget": {
+      "enum": [
+        "number", "integer", "text", "date", "select", "switch", "date-time", "list",
+        "geometry", "feature-collection", "bbox", "feature-select", "feature-edits"
+      ]
+    },
+    "geometryType": {
+      "enum": ["Point", "LineString", "Polygon", "MultiPoint", "MultiLineString", "MultiPolygon"]
+    },
+    "slug": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,100}$"},
+    "title": {"type": "string", "minLength": 1, "maxLength": 255},
+    "xUi": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "widget": {"$ref": "#/$defs/widget"},
+        "group": {"type": "string", "maxLength": 100},
+        "unit": {"type": "string", "maxLength": 30},
+        "geometryTypes": {
+          "type": "array", "items": {"$ref": "#/$defs/geometryType"}, "minItems": 1, "maxItems": 6, "uniqueItems": true
+        },
+        "layer": {"$ref": "#/$defs/slug"},
+        "maxItems": {"type": "integer", "minimum": 1, "maximum": 1000},
+        "maxEdits": {"type": "integer", "minimum": 1, "maximum": 500},
+        "maxAreaKm2": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000},
+        "minZoom": {"type": "number", "minimum": 0, "maximum": 24},
+        "role": {"enum": ["study-area"]}
+      }
+    },
+    "scalar": {"type": ["string", "number", "integer", "boolean"], "maxLength": 255},
+    "editableProperty": {
+      "description": "A deliberately small JSON Schema subset: no $ref, no pattern, no nesting.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {"enum": ["string", "number", "integer", "boolean"]},
+        "title": {"type": "string", "maxLength": 255},
+        "description": {"type": "string", "maxLength": 1000},
+        "enum": {"type": "array", "items": {"$ref": "#/$defs/scalar"}, "minItems": 1, "maxItems": 100},
+        "default": {"$ref": "#/$defs/scalar"},
+        "minimum": {"type": "number"},
+        "maximum": {"type": "number"},
+        "minLength": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "maxLength": {"type": "integer", "minimum": 0, "maximum": 1000}
+      }
+    },
+    "editableProperties": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "properties"],
+      "properties": {
+        "type": {"const": "object"},
+        "properties": {
+          "type": "object",
+          "maxProperties": 50,
+          "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"},
+          "additionalProperties": {"$ref": "#/$defs/editableProperty"}
+        },
+        "additionalProperties": {"const": false},
+        "required": {"type": "array", "items": {"type": "string", "maxLength": 64}, "maxItems": 50, "uniqueItems": true}
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "kind"],
+      "properties": {
+        "role": {"$ref": "#/$defs/slug"},
+        "kind": {"enum": ["vector_layer", "trips", "table", "image"]},
+        "title": {"$ref": "#/$defs/title"},
+        "required": {"type": "boolean"}
+      }
+    },
+    "referenceLayer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "idProperty", "geometryType"],
+      "properties": {
+        "id": {"$ref": "#/$defs/slug"},
+        "title": {"$ref": "#/$defs/title"},
+        "idProperty": {"type": "string", "minLength": 1, "maxLength": 100},
+        "geometryType": {"$ref": "#/$defs/geometryType"},
+        "editable": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "create": {"type": "boolean"},
+            "delete": {"type": "boolean"},
+            "properties": {"$ref": "#/$defs/editableProperties"}
+          }
+        }
+      }
+    },
+    "dataNeed": {
+      "description": "Data a process needs and who may provide it (profile 1 addendum: data needs). raster and 3d are reserved: TOSCA cannot provide them yet.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "kind", "providers", "input"],
+      "properties": {
+        "id": {"$ref": "#/$defs/slug"},
+        "title": {"$ref": "#/$defs/title"},
+        "kind": {"enum": ["vector", "raster", "3d"]},
+        "providers": {
+          "type": "array", "items": {"enum": ["runner", "tosca"]}, "minItems": 1, "maxItems": 2, "uniqueItems": true
+        },
+        "input": {"type": "string", "minLength": 1, "maxLength": 100},
+        "geometryType": {"$ref": "#/$defs/geometryType"},
+        "idProperty": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"},
+        "properties": {"$ref": "#/$defs/editableProperties"},
+        "bufferM": {"type": "number", "minimum": 0, "maximum": 10000},
+        "crs": {
+          "description": "Coordinate systems the process accepts, preferred first (default: CRS84 only).",
+          "type": "array", "minItems": 1, "maxItems": 10, "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^http://www\\.opengis\\.net/def/crs/(EPSG/0/[1-9][0-9]{0,5}|OGC/1\\.3/CRS84)$"
+          }
+        },
+        "formats": {
+          "description": "Media types the process accepts, preferred first (default: GeoPackage only).",
+          "type": "array", "minItems": 1, "maxItems": 10, "uniqueItems": true,
+          "items": {
+            "type": "string", "maxLength": 127,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*$"
+          }
+        },
+        "maxBytes": {"description": "Largest file the process accepts.", "type": "integer", "minimum": 1}
+      },
+      "if": {"properties": {"kind": {"const": "vector"}}},
+      "then": {"required": ["geometryType", "idProperty"]}
+    },
+    "xTosca": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "profile": {"const": 1},
+        "outputs": {"type": "array", "items": {"$ref": "#/$defs/output"}, "maxItems": 50},
+        "referenceLayers": {"type": "array", "items": {"$ref": "#/$defs/referenceLayer"}, "maxItems": 10},
+        "dataNeeds": {"type": "array", "items": {"$ref": "#/$defs/dataNeed"}, "maxItems": 10},
+        "reference": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["href", "version"],
+          "properties": {
+            "href": {"type": "string", "minLength": 1, "maxLength": 2000},
+            "version": {"type": "string", "minLength": 1, "maxLength": 100}
+          }
+        }
+      }
+    },
+    "featureSelectValue": {
+      "description": "Ids of features of one reference layer. TOSCA sets maxItems from x-ui.maxItems (default 100).",
+      "type": "array",
+      "items": {"type": "string", "maxLength": 255},
+      "uniqueItems": true,
+      "maxItems": 100
+    },
+    "changeSetValue": {
+      "description": "A feature-edits change set. Self-contained (no $ref) because TOSCA copies it into parameter_schema; TOSCA sets each list's maxItems from x-ui.maxEdits (hard cap 500).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["area"],
+      "properties": {
+        "area": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
+        "deleted": {
+          "type": "array", "items": {"type": "string", "maxLength": 255}, "uniqueItems": true, "maxItems": 500
+        },
+        "updated": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "properties"],
+            "properties": {
+              "id": {"type": "string", "maxLength": 255},
+              "properties": {"type": "object"}
+            }
+          }
+        },
+        "created": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "geometry", "properties"],
+            "properties": {
+              "type": {"const": "Feature"},
+              "geometry": {
+                "type": "object",
+                "required": ["type", "coordinates"],
+                "properties": {"type": {"type": "string"}, "coordinates": {"type": "array"}}
+              },
+              "properties": {"type": "object"}
+            }
+          }
+        }
+      }
+    }
+  }
+}

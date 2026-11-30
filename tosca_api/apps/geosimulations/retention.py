@@ -3,7 +3,7 @@
 Curated runs and comparisons (imported, or published by staff) are never purged. Started runs
 that stayed private (or anonymous ``link`` runs) and unpublished, and started runs that failed, are deleted
 with their files after ``GEOSIMULATIONS_RETENTION`` days; a package a failed job
-left in the upload area is removed after ``upload_days``. Runs that a GeoStory
+left in the upload area, and data exports a job left behind, are removed after ``upload_days``. Runs that a GeoStory
 scene or a comparison uses are kept (they are ``PROTECT``ed) and reported.
 """
 
@@ -19,7 +19,7 @@ from django.db import transaction
 from django.db.models import ProtectedError, Q
 from django.utils import timezone
 
-from . import storage
+from . import data_needs, storage
 from .models import SimulationComparison, SimulationJob, SimulationRun, Status
 
 logger = logging.getLogger(__name__)
@@ -116,4 +116,13 @@ def purge(*, now=None, dry_run: bool = False) -> PurgeResult:
             continue
         result.removed_uploads += _remove_upload(job)
         SimulationJob.objects.filter(pk=job.pk).update(upload_path="")
+    # Data exports are removed when their job ends; these are what that missed.
+    exported = SimulationJob.objects.filter(
+        state__in=SimulationJob.TERMINAL_STATES, finished_at__lt=upload_cutoff
+    ).exclude(data_exports=[])
+    for job in exported:
+        if dry_run or not any(record.get("path") for record in job.data_exports):
+            continue
+        data_needs.remove_exports(job)
+        SimulationJob.objects.filter(pk=job.pk).update(data_exports=job.data_exports)
     return result

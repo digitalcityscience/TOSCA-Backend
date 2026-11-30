@@ -152,6 +152,7 @@ class SimulationModelDetailSerializer(SimulationModelListSerializer):
     comparisons = serializers.SerializerMethodField()
     runnable = serializers.SerializerMethodField()
     can_run = serializers.SerializerMethodField()
+    reference_layers = serializers.SerializerMethodField()
 
     class Meta(SimulationModelListSerializer.Meta):
         fields = SimulationModelListSerializer.Meta.fields + [
@@ -159,6 +160,8 @@ class SimulationModelDetailSerializer(SimulationModelListSerializer):
             "organization",
             "parameter_schema",
             "default_parameters",
+            "expected_outputs",
+            "reference_layers",
             "run_access",
             "runnable",
             "can_run",
@@ -189,6 +192,33 @@ class SimulationModelDetailSerializer(SimulationModelListSerializer):
         from .views import can_start_runs
 
         return can_start_runs(request, model)
+
+    @extend_schema_field({"type": "array", "items": {"type": "object"}})
+    def get_reference_layers(self, model: SimulationModel) -> list[dict]:
+        """``x-tosca.referenceLayers`` entries plus how to draw each from the model's reference run."""
+        outputs = {}
+        if model.reference_run_id:
+            outputs = {
+                output.role: output
+                for output in model.reference_run.outputs.select_related("asset").filter(
+                    kind=SimulationOutput.Kind.VECTOR_LAYER, asset__isnull=False
+                )
+            }
+        layers = []
+        for layer in model.reference_layers or []:
+            output = outputs.get(layer.get("id"))
+            link = output and asset_url(output.asset, self.context.get("request"), now=self.context.get("now"))
+            metadata = (output and output.metadata) or {}
+            layers.append({
+                **layer,
+                "tiles_url": link.url if link else None,
+                "tiles_url_expires_at": link.expires_at.isoformat() if link and link.expires_at else None,
+                "source_layer": metadata.get("source_layer", output.role) if output else None,
+                "style": (output and output.style) or [],
+                "legend": output.legend if output else None,
+                "bounds": metadata.get("bounds"),
+            })
+        return layers
 
     @extend_schema_field(SimulationRunSummarySerializer(many=True))
     def get_runs(self, model: SimulationModel) -> list[dict]:

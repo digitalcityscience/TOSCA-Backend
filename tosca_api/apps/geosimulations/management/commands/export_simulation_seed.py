@@ -25,7 +25,7 @@ class Command(BaseCommand):
             self.stdout.write(
                 self.style.WARNING(f"Omitted {item['key']}: {item['reason']}.")
             )
-        exported_count = model.runs.count() - len(omitted)
+        exported_count = model.runs.filter(reference_of__isnull=True).count() - len(omitted)
         self.stdout.write(f"Model: {model.key}")
         self.stdout.write(f"Runs:  {exported_count} exported, {len(omitted)} omitted")
         self.stdout.write(self.style.SUCCESS(f"Created {destination}"))

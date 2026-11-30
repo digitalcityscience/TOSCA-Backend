@@ -1,6 +1,5 @@
 """Copy parameter schemas, defaults and versions from simulation runners (GET /models)."""
 
-import requests
 from django.core.management.base import BaseCommand, CommandError
 
 from tosca_api.apps.geosimulations.jobs import sync_runner_models
@@ -22,8 +21,11 @@ class Command(BaseCommand):
         for runner in runners:
             try:
                 models = sync_runner_models(runner)
-            except (requests.RequestException, ValueError) as exc:
-                self.stderr.write(f"{runner.name}: {exc}")
+            except Exception as exc:  # one broken runner must not stop the others
+                self.stderr.write(f"{runner.name}: {str(exc) or exc.__class__.__name__}")
                 continue
             names = ", ".join(f"{model.key} {model.runner_version}" for model in models) or "no models"
             self.stdout.write(f"{runner.name}: {names}")
+            for model in models:
+                for warning in getattr(model, "sync_warnings", ()):
+                    self.stdout.write(self.style.WARNING(f"{runner.name}: {model.key}: {warning}"))

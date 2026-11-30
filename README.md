@@ -13,7 +13,8 @@ This repository's own development stack is described below.
 
 TOSCA is a modular Django API backend. It contains the Django admin and API
 surface for geodata provider management, catalog data, campaigns, events,
-feedback, geocontext, geostories, feature links, and authentication.
+feedback, geocontext, geostories, geosimulations, feature links, and
+authentication.
 
 The local development stack runs three core services:
 
@@ -111,6 +112,9 @@ To create migrations after model changes:
 make django-makemigrations
 make django-migrate
 ```
+
+`migrate` also creates the shared cache table (`tosca_cache`), which request
+throttling needs when no Redis is configured.
 
 If the admin raises a database error like `column ... does not exist`, first
 check migration state and apply pending migrations:
@@ -294,7 +298,130 @@ JDBC setup is part of the published GeoServer image. Configure it through the
 `GEOSERVER_ENABLE_JDBC_*` environment flags and consult the GeoServer image
 repository for its operational documentation.
 
+## GeoSimulations
+
+Simulations run on external **runners**; TOSCA queues jobs, sends them, imports
+the result package and serves the outputs. Everything here is off by default.
+
+### Switching it on
+
+```dotenv
+GEOSIMULATIONS_RUNS_ENABLED=true
+# Only for tosca-v1 runners, which call back: a URL the runner can reach.
+GEOSIMULATIONS_CALLBACK_BASE_URL=http://django:8000
+```
+
+Jobs need a worker. Without Celery, start the database-queue worker:
+
+```bash
+docker compose --env-file .env.dev -f docker-compose-dev.yml \
+  --profile simulation-runs up -d geosim-worker
+```
+
+### Runners
+
+Register a runner in the admin under **Simulation runners** (base URL, token,
+protocol), select it on a simulation model, then run the **sync models** action.
+
+| Protocol | The runner offers | Result transfer |
+|---|---|---|
+| `tosca-v1` | `GET /models`, `POST /jobs`, calls TOSCA back | Runner uploads to a presigned URL |
+| `ogc-api-processes` | OGC API – Processes (Part 1: Core 1.0), asynchronous | Push (runner uploads) or pull (TOSCA downloads) |
+
+For OGC runners TOSCA polls the job status; it needs no inbound endpoint.
+
+### Simulation profile (inputs, outputs, data)
+
+An OGC process can describe itself to TOSCA beyond the standard, in two
+optional extension members. A process that omits them still works.
+
+- `x-ui` in an input's schema: widget, group and unit for the run form. Map
+  inputs use the OGC formats (`geojson-geometry`, `geojson-feature-collection`,
+  `ogc-bbox`); `feature-select` and `feature-edits` let users pick or edit
+  features of a reference layer. Edits are sent as a change set (removed,
+  changed and new features), at most 500 per run, inside an edit area.
+- `x-tosca` on the process: expected outputs, reference layers the user may
+  edit, and **data needs**: data the process requires, with who may provide it
+  (the runner, TOSCA, or either), the coordinate systems and formats it
+  accepts, and a size limit.
+
+When TOSCA provides the data, an admin binds a PostGIS layer to the data need
+on the simulation model's admin page (id column, attribute map, optional value
+maps). Before a job is sent, a worker exports the layer (selected by the study
+area, attributes mapped, the user's edits applied) and gives the runner an
+expiring link. A model visible beyond its organisation can only bind a public,
+published layer, and the layer's store must hold its own database credentials.
+
+Check a runner before registering it:
+
+```bash
+docker compose --env-file .env.dev -f docker-compose-dev.yml exec django \
+  uv run python manage.py validate_simulation_contract \
+  --process http://runner:8080/processes/<process-id>
+```
+
+The contract is specified in two documents under `docs/development/`:
+"TOSCA simulation profile 1" (`geosimulations-simulation-profile.md`) and
+"Profile 1 addendum: data needs" (`geosimulations-simulation-data-needs.md`).
+
+### OGC API – Processes for external clients
+
+TOSCA also serves its simulations as an OGC API – Processes endpoint at
+`/api/v1/ogcapi/`. It applies the same rules as the frontend API: run access,
+quotas, run reuse and the job queue.
+
+```dotenv
+GEOSIMULATIONS_OGC_API_ENABLED=true
+# Keycloak realm role a caller needs, on top of the model's run access.
+GEOSIMULATIONS_OGC_API_ROLE=simulation-api
+```
+
+Callers authenticate with a Keycloak Bearer token; anonymous access is never
+allowed there. Code for OGC API parts lives in `tosca_api/apps/ogcapi/`
+(`core` is shared, `processes` is the first part).
+
+## Optional: Celery and Redis
+
+The default install needs neither. Set `TOSCA_TASK_BACKEND=celery` to run
+background work on Celery with Redis as broker and cache:
+
+```dotenv
+TOSCA_TASK_BACKEND=celery
+REDIS_PASSWORD=<long-random-value>
+REDIS_URL=redis://:<same-value>@redis:6379/0
+CELERY_WORKER_CONCURRENCY=2
+```
+
+```bash
+docker compose --env-file .env.dev -f docker-compose-dev.yml --profile celery up -d
+```
+
+This starts `redis`, `celery-worker` and one `celery-beat`. Do not run the
+`geosim-worker` as well. Production images need the optional dependencies:
+build with `UV_EXTRAS="--extra celery"`.
+
+| Feature | With Celery and Redis | Without |
+|---|---|---|
+| Simulation job queue, status polling | Beat task every few seconds | `geosim-worker` loop |
+| Several jobs at once | Worker concurrency | Start more than one worker |
+| Stale-job check, retention purge | Beat | Worker loop, or `purge_simulation_runs` from cron |
+| Catalog harvest and health check | Celery tasks | Threads in the web process (lost on restart) |
+| Shared cache, request throttles | Redis | Database table `tosca_cache` |
+
+The job queue itself always lives in Postgres, so losing Redis loses no job.
+A feature without a fallback must refuse to switch on in database mode; today
+there is none.
+
 ## Tests
+
+Tests need a database `test_tosca` with the PostGIS extension, owned by the
+application user (the application user cannot create it):
+
+```sql
+CREATE DATABASE test_tosca OWNER tosca_api;
+\c test_tosca
+CREATE EXTENSION postgis;
+```
 
 Run the normal test suite:
 
@@ -345,6 +472,14 @@ step is handled separately. `RUN_SETUP_DEFAULT_ENGINE` and
 `RUN_DEFAULT_GEODATA_PROVIDER_SYNC_ON_STARTUP` retain their existing defaults.
 The next deployment phase should move migrations into the deployment repo's
 `scripts/migrate.sh` and then set `RUN_MIGRATIONS_ON_STARTUP=false`.
+
+Celery mode in production needs three things the deployment repository must
+carry, because its Compose file is the source of truth: the `redis`,
+`celery-worker` and `celery-beat` services (see the `celery` profile in this
+repository's `docker-compose-prod.yml`), the image built with
+`UV_EXTRAS="--extra celery"`, and the variables from "Optional: Celery and
+Redis". Without them, production runs in database mode and needs the
+`geosim-worker` service for simulation runs.
 
 Required Django media/static settings for production:
 
