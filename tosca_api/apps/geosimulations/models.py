@@ -13,7 +13,7 @@ HTTP service; each such run has one ``SimulationJob`` that the worker
 (``run_simulation_worker``) moves from dispatch to import.
 
 Runs enter TOSCA as simulation packages; see
-``docs/implementation/geosimulations-plan.md``.
+``docs/architecture/geosimulations.md``.
 """
 
 from __future__ import annotations
@@ -409,7 +409,7 @@ class SimulationModel(TimeStampedModel):
 class SimulationDataBinding(TimeStampedModel):
     """A TOSCA layer (PostGIS) that provides one data need of a model's process.
 
-    Contract: ``docs/development/geosimulations-simulation-data-needs.md``, section 2.
+    Contract: ``docs/api/geosimulations-data-needs.md``, section 2.
     Forms check it against the real table (``clean`` → ``data_needs.binding_errors``);
     ``is_valid`` records the last check (a sync or the "data changed" action can turn it off).
     """
@@ -1102,7 +1102,7 @@ def _is_ip_literal(name: str) -> bool:
 class SimulationRunner(TimeStampedModel):
     """An HTTP service that runs simulations for TOSCA.
 
-    Contract (``docs/implementation/geosimulations-plan.md``, Phase 4): TOSCA
+    Contract (``docs/architecture/geosimulations.md``): TOSCA
     ``POST``s a job to ``{base_url}/jobs`` with the bearer ``token``; the runner
     uploads the result package to a presigned URL and reports back to the job's
     callback URL. One runner can serve several models (``SimulationModel.runner``).

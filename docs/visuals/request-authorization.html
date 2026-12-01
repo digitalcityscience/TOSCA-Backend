@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request authorization</title>
+<style>
+:root{
+  --bg:#ffffff;--surface:#f6f7f8;--border:#d9dde2;--border-strong:#aab1b9;--text:#1c2024;--text-secondary:#5f6b76;--accent:#0f766e;
+  --teal-fill:#e1f5ee;--teal-line:#0f6e56;--teal-th:#085041;
+  --purple-fill:#eeedfe;--purple-line:#534ab7;--purple-th:#3c3489;
+  --coral-fill:#faece7;--coral-line:#993c1d;--coral-th:#712b13;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#14171a;--surface:#1d2226;--border:#343b42;--border-strong:#56606a;--text:#e8ebee;--text-secondary:#9aa5b1;--accent:#2dd4bf;
+  --teal-fill:#04342c;--teal-line:#5dcaa5;--teal-th:#9fe1cb;
+  --purple-fill:#26215c;--purple-line:#afa9ec;--purple-th:#cecbf6;
+  --coral-fill:#4a1b0c;--coral-line:#f0997b;--coral-th:#f5c4b3;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 32px}
+h1{font-size:24px;line-height:1.25;margin:0 0 6px}
+.lead{margin:0 0 12px;color:var(--text-secondary)}
+details{margin:0 0 14px;font-size:14px;color:var(--text-secondary)}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+details ul{margin:6px 0 0;padding-left:20px}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+button{font:inherit;font-size:14px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.speed{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary);margin-left:auto}
+.speed input{width:110px;accent-color:var(--accent)}
+#spo{min-width:32px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin:0 0 6px}
+.legend svg{vertical-align:-1px}
+.diagram{overflow-x:auto}
+.diagram svg{display:block;width:100%;min-width:560px;height:auto}
+.box{fill:var(--surface);stroke:var(--border-strong);stroke-width:.5}
+.th{font-size:14px;font-weight:500;fill:var(--text)}
+.ts{font-size:12px;fill:var(--text-secondary)}
+.big{font-size:22px;font-weight:600;fill:var(--text)}
+.c-teal rect{fill:var(--teal-fill);stroke:var(--teal-line)}.c-teal .th,.c-teal .big{fill:var(--teal-th)}.c-teal .ts{fill:var(--teal-line)}
+.c-purple rect{fill:var(--purple-fill);stroke:var(--purple-line)}.c-purple .th{fill:var(--purple-th)}.c-purple .ts{fill:var(--purple-line)}
+.c-coral rect{fill:var(--coral-fill);stroke:var(--coral-line)}.c-coral .th,.c-coral .big{fill:var(--coral-th)}.c-coral .ts{fill:var(--coral-line)}
+#log{min-height:300px;margin-top:8px}
+.row{display:grid;grid-template-columns:190px minmax(0,1fr);gap:10px;font-size:13px;padding:6px 0;border-bottom:.5px solid var(--border)}
+.row .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px}
+.row code{font-size:12px;overflow-wrap:anywhere}
+.row .note{color:var(--text-secondary);font-size:12px}
+footer{margin-top:16px;font-size:12px;color:var(--text-secondary)}
+footer p{margin:0 0 4px}
+@media (max-width:520px){.row{grid-template-columns:minmax(0,1fr);gap:2px}.speed{margin-left:0}}
+</style>
+</head>
+<body>
+<main>
+<h1>Request authorization</h1>
+<p class="lead">How the TOSCA backend turns a Keycloak token into an allow or a deny: it verifies the token, maps the roles, checks the capability and the organization, and filters what the view may read.</p>
+<details open><summary>How to read this</summary>
+<ul>
+<li>Press a scenario button to send one request. The dot is the request, and it ends in a badge under the caller: 200, 401 or 404.</li>
+<li>The log under the diagram names the class, function or setting behind every movement. "Database" means a lookup in PostgreSQL.</li>
+<li>Keycloak is not asked on each request. The backend verifies the token with signing keys (JWKS) it keeps in memory. The last button shows where the token and the keys come from.</li>
+<li>Only the default organization in the token counts. Roles for other organizations are ignored.</li>
+<li>Timings are compressed; the speed slider and Pause change the pace.</li>
+</ul></details>
+<h2 class="sr-only">Animated flow of one API request from the caller through token verification, role mapping, permission check, organization scope and the view with its database query to a response badge. Keycloak sits beside the backend and is only used at sign-in and for signing keys. A log under the diagram names the class or function behind each movement.</h2>
+<div class="controls">
+<button type="button" onclick="start('anon')">1 Anonymous read</button>
+<button type="button" onclick="start('reader')">2 Reader, own organization</button>
+<button type="button" onclick="start('writer')">3 Writer, own object</button>
+<button type="button" onclick="start('cross')">4 Writer, other organization</button>
+<button type="button" onclick="start('expired')">5 Expired token</button>
+<button type="button" onclick="start('super')">6 Superuser</button>
+<button type="button" onclick="start('token')">Where the token comes from</button>
+<button type="button" id="pp" aria-pressed="false">Pause</button>
+<label class="speed">Speed
+<input type="range" id="sp" min="0.4" max="2" step="0.1" value="1" oninput="SP=+this.value;spo.textContent=SP.toFixed(1)+'x'">
+<span id="spo">1.0x</span></label>
+</div>
+<div class="legend">
+<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="#1D9E75"/></svg> Request and its response</span>
+<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="none" stroke="#1D9E75" stroke-width="1.5"/></svg> Database lookup</span>
+<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="none" stroke="#888780" stroke-width="1.5"/></svg> Sign-in or key fetch, not per request</span>
+</div>
+<div class="diagram">
+<svg viewBox="0 0 680 490" role="img">
+<title>Request authorization with the code behind each check</title>
+<desc>A caller sends a request to the TOSCA backend. Authentication verifies the token with cached Keycloak signing keys, role mapping turns roles into levels, the permission check asks has_perm, organization scope checks the default organization, and the view filters its queryset in the database before the response goes back to the caller.</desc>
+<rect x="156" y="70" width="516" height="310" rx="8" fill="none" stroke="var(--border-strong)" stroke-width="0.5" stroke-dasharray="4 4"/>
+<text class="ts" x="660" y="88" text-anchor="end">TOSCA backend</text>
+<g fill="none" stroke="var(--border-strong)" stroke-width="1">
+<path d="M128 150H146V128H166"/><path d="M330 238H146V190H128"/>
+<path d="M310 128H330"/><path d="M474 128H494"/><path d="M566 156V210"/><path d="M494 238H474"/>
+<path d="M402 266V410"/><path d="M238 156V438H330"/><path d="M638 128H655V438H474"/>
+<path d="M68 140V66"/>
+</g>
+<g fill="none" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="4 4"><path d="M128 38H238V100"/></g>
+<text class="ts" x="183" y="31" text-anchor="middle">JWKS, cached</text>
+<text class="ts" x="76" y="108">Sign-in</text>
+<rect class="box" x="8" y="10" width="120" height="56" rx="8"/>
+<text class="th" x="68" y="29" text-anchor="middle" dominant-baseline="central">Keycloak</text>
+<text class="ts" x="68" y="48" text-anchor="middle" dominant-baseline="central">Users, roles, keys</text>
+<rect class="box" x="8" y="140" width="120" height="60" rx="8"/>
+<text class="th" x="68" y="160" text-anchor="middle" dominant-baseline="central">Caller</text>
+<text class="ts" x="68" y="180" text-anchor="middle" dominant-baseline="central">Web app, partner</text>
+<g id="bd"><rect class="box" x="8" y="250" width="120" height="70" rx="8" stroke-width="0.5"/>
+<text class="ts" x="68" y="266" text-anchor="middle" dominant-baseline="central">Response</text>
+<text class="big" id="bt" x="68" y="287" text-anchor="middle" dominant-baseline="central">-</text>
+<text class="ts" id="bs" x="68" y="308" text-anchor="middle" dominant-baseline="central"></text></g>
+<rect class="box" x="166" y="100" width="144" height="56" rx="8"/>
+<text class="th" x="238" y="119" text-anchor="middle" dominant-baseline="central">Authentication</text>
+<text class="ts" id="s-auth" x="238" y="138" text-anchor="middle" dominant-baseline="central">Token verification</text>
+<rect class="box" x="330" y="100" width="144" height="56" rx="8"/>
+<text class="th" x="402" y="119" text-anchor="middle" dominant-baseline="central">Role mapping</text>
+<text class="ts" id="s-role" x="402" y="138" text-anchor="middle" dominant-baseline="central">Roles to levels</text>
+<rect class="box" x="494" y="100" width="144" height="56" rx="8"/>
+<text class="th" x="566" y="119" text-anchor="middle" dominant-baseline="central">Permission check</text>
+<text class="ts" id="s-perm" x="566" y="138" text-anchor="middle" dominant-baseline="central">Capability, has_perm</text>
+<rect class="box" x="494" y="210" width="144" height="56" rx="8"/>
+<text class="th" x="566" y="229" text-anchor="middle" dominant-baseline="central">Organization scope</text>
+<text class="ts" id="s-org" x="566" y="248" text-anchor="middle" dominant-baseline="central">Default organization</text>
+<rect class="box" x="330" y="210" width="144" height="56" rx="8"/>
+<text class="th" x="402" y="229" text-anchor="middle" dominant-baseline="central">View / queryset</text>
+<text class="ts" id="s-view" x="402" y="248" text-anchor="middle" dominant-baseline="central">Rows the caller may see</text>
+<rect class="box" x="330" y="410" width="144" height="56" rx="8"/>
+<text class="th" x="402" y="429" text-anchor="middle" dominant-baseline="central">Database</text>
+<text class="ts" x="402" y="448" text-anchor="middle" dominant-baseline="central">PostgreSQL</text>
+<g id="dots"></g>
+</svg>
+</div>
+<div id="log" role="log" aria-live="off"></div>
+<footer>
+<p>Simplified: one HTTP stack, one pass. Real requests also run middleware, throttling and serializer validation, which are not shown. Permission classes run in the order of the view's <code>permission_classes</code> (capability first, then organization membership); the queryset and the object check run inside the view. Organization-private views are shown with <code>CampaignViewSet</code>, public reads with <code>GeoStoryViewSet</code>.</p>
+<p>Not shown: browser and Django admin requests use a session and the stored <code>UserAuthorizationSnapshot</code> instead of a token. <code>DJANGO_STAFF</code> only opens the Django admin and gives no extra data access. A published GeoStory of another organization is in the queryset, so changing it answers 403 from <code>CampaignScopedPermission</code> instead of 404.</p>
+</footer>
+</main>
+<script>
+const NS='http://www.w3.org/2000/svg',G=document.getElementById('dots');
+// Users who prefer reduced motion start paused and press Play.
+let PAUSED=matchMedia('(prefers-reduced-motion: reduce)').matches,SP=1,RUN=0;
+const spo=document.getElementById('spo'),pp=document.getElementById('pp'),log=document.getElementById('log');
+function paintPause(){pp.textContent=PAUSED?'Play':'Pause';pp.setAttribute('aria-pressed',PAUSED)}
+pp.onclick=()=>{PAUSED=!PAUSED;paintPause()};paintPause();
+const S={
+anon:{n:'1 Anonymous',c:'#7F77DD'},reader:{n:'2 Reader',c:'#1D9E75'},writer:{n:'3 Writer',c:'#378ADD'},
+cross:{n:'4 Writer, org B',c:'#D85A30'},expired:{n:'5 Expired',c:'#BA7517'},super:{n:'6 Superuser',c:'#D4537E'},token:{n:'Token source',c:'#888780'}};
+const GREY='#888780';
+const SUB={'s-auth':'Token verification','s-role':'Roles to levels','s-perm':'Capability, has_perm','s-org':'Default organization','s-view':'Rows the caller may see'};
+const el=id=>document.getElementById(id);
+function sub(id,t){el(id).textContent=t}
+function badge(code,s,kind){el('bt').textContent=code;el('bs').textContent=s||'';el('bd').setAttribute('class',kind==='ok'?'c-teal':kind==='no'?'c-coral':'')}
+function say(R,route,call,note){
+const row=document.createElement('div');row.className='row';
+const a=document.createElement('div');
+const b=document.createElement('span');b.className='dot';b.style.background=R.c;
+a.appendChild(b);a.appendChild(document.createTextNode(R.n+': '+route));
+const c=document.createElement('div');const code=document.createElement('code');code.textContent=call;
+const n=document.createElement('div');n.className='note';n.textContent=note;
+c.appendChild(code);c.appendChild(n);row.appendChild(a);row.appendChild(c);
+log.insertBefore(row,log.firstChild);while(log.children.length>14)log.lastChild.remove()}
+function put(e,p){e.setAttribute('cx',p[0]);e.setAttribute('cy',p[1])}
+function dot(c,r){const e=document.createElementNS(NS,'circle');e.setAttribute('r',r);if(r>4){e.setAttribute('fill',c)}else{e.setAttribute('fill','none');e.setAttribute('stroke',c);e.setAttribute('stroke-width','1.5')}put(e,[-20,-20]);G.appendChild(e);return e}
+function seg(e,a,b){return new Promise(r=>{const d=Math.hypot(b[0]-a[0],b[1]-a[1]);let k=0,last=performance.now();(function f(t){if(!PAUSED)k=Math.min(1,k+Math.max(0,t-last)*0.09*SP/Math.max(d,1));last=t;put(e,[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]);k<1?requestAnimationFrame(f):r()})(last)})}
+async function mv(e,p,id){for(let i=1;i<p.length;i++){await seg(e,p[i-1],p[i]);if(id!==RUN)throw 0}}
+// A ring packet goes out along p and comes back (a lookup).
+async function look(id,c,p){const e=dot(c,4);try{await mv(e,p,id);await mv(e,p.slice().reverse(),id)}finally{e.remove()}}
+const DB={auth:[[238,156],[238,438],[330,438]],perm:[[638,128],[655,128],[655,438],[474,438]],view:[[402,266],[402,410]]};
+const IN=[[100,150],[146,150],[146,128],[166,128],[238,128]];
+const AR=[[238,128],[402,128]],RP=[[402,128],[566,128]],PO=[[566,128],[566,238]],OV=[[566,238],[402,238]];
+const BACK_V=[[402,238],[146,238],[146,190],[100,190]],BACK_A=[[238,128],[146,128],[146,190],[100,190]];
+async function verify(R,id,d){
+sub('s-auth','Verifying token');
+say(R,'Authentication','verify_and_decode_token()','RS256 signature with the cached JWKS key (no call to Keycloak), issuer KEYCLOAK_ISSUER, audience ALLOWED_TOKEN_AUDIENCES or else azp, claims exp, iat, iss, sub required, clock leeway JWT_LEEWAY_SECONDS (30 s).');
+say(R,'Authentication and database','user_for_token_claims()','Finds the user by the allauth SocialAccount (provider keycloak, uid = token sub); creates or links it on first use. An inactive user is refused with 401.');
+await look(id,R.c,DB.auth);
+sub('s-auth','Token valid')}
+async function start(s){
+const id=++RUN,R=S[s];G.innerHTML='';for(const k in SUB)sub(k,SUB[k]);badge('-','','');
+const d=dot(R.c,6);
+try{
+if(s==='token'){
+say(R,'caller to Keycloak','OpenID Connect sign-in (not a backend call)','The web app or partner client signs the user in at Keycloak. Keycloak answers with an access token that carries realm_access.roles (for example ROLE_ORGA_WRITER) and default_organization.');
+const t=dot(GREY,4);d.remove();
+try{await mv(t,[[68,170],[68,38]],id);
+say(R,'Keycloak to caller','access token (JWT, RS256)','Django stores no role assignments and no passwords: Keycloak is the only source of identity and roles. The caller attaches the token to every API request.');
+await mv(t,[[68,38],[68,170]],id);
+say(R,'Authentication to Keycloak','PyJWKClient(KEYCLOAK_JWKS_URL).get_signing_key_from_jwt()','Keys are fetched only when the cache is empty, older than KEYCLOAK_JWKS_CACHE_SECONDS (3600 s) or the token names an unknown key id (key rotation). Normal requests never contact Keycloak.');
+await mv(t,[[238,128],[238,38],[128,38]],id);
+say(R,'Keycloak to Authentication','JWKS document (public keys)','The public keys are kept in memory per process in core/jwt_utils.py (_jwks_client). They verify the signature; the private key never leaves Keycloak.');
+await mv(t,[[128,38],[238,38],[238,128]],id)}finally{t.remove()}
+return}
+const anon=s==='anon';
+if(anon){
+say(R,'caller to Authentication','GET /api/v1/stories/ (no Authorization header)','KeycloakTokenAuthentication.authenticate() returns None, so do TokenAuthentication and SessionAuthentication: the request stays anonymous (AnonymousUser).');
+await mv(d,IN,id);sub('s-auth','No token');
+await mv(d,AR,id);sub('s-role','No roles');
+say(R,'Role mapping to Permission check','DjangoModelPermissionsOrAnonReadOnly','GET is a safe method, so anonymous callers pass; no has_perm() call. CampaignScopedPermission also lets SAFE_METHODS through before reading any role.');
+await mv(d,RP,id);sub('s-perm','Read allowed');
+await mv(d,PO,id);sub('s-org','Not needed for reads');
+say(R,'Organization scope to view','GeoStoryViewSet.get_queryset() > _scope_by_visibility()','Not signed in: queryset.published(). Drafts and archived stories never enter the queryset.');
+await mv(d,OV,id);
+await look(id,R.c,DB.view);
+say(R,'view to caller','200 OK','Published stories only, for any organization.');
+await mv(d,BACK_V,id);badge('200','published only','ok');return}
+const path=s==='cross'||s==='super'?'/api/v1/campaigns/{id of org B}/':s==='writer'?'/api/v1/campaigns/{id of org A}/':'/api/v1/campaigns/';
+const verb=s==='reader'?'GET':'PATCH';
+const roles={reader:'Token carries ROLE_ORGA_READER and default_organization orga.',writer:'Token carries ROLE_ORGA_WRITER and default_organization orga.',cross:'Token carries ROLE_ORGA_WRITER and default_organization orga; the campaign belongs to orgb.',expired:'The token is past its exp (more than the 30 s leeway).',super:'Token carries the realm role DJANGO_SUPERADMIN.'}[s];
+say(R,'caller to Authentication',verb+' '+path+' with Authorization: Bearer <token>',roles+' DRF tries KeycloakTokenAuthentication first, then TokenAuthentication, then SessionAuthentication (REST_FRAMEWORK).');
+await mv(d,IN,id);
+if(s==='expired'){
+sub('s-auth','Token expired');
+say(R,'Authentication','verify_and_decode_token() > jwt.decode()','ExpiredSignatureError is caught and _refuse() logs the real reason; the client only sees AuthenticationFailed("Invalid or expired token.").');
+say(R,'Authentication to caller','401 Unauthorized, WWW-Authenticate: Bearer realm="api"','KeycloakTokenAuthentication.authenticate_header() makes DRF answer 401, not 403, so the client refreshes the token. DRF stops here: the other authenticators are not tried. Bad signature, wrong issuer, audience not allowed, unknown key and unreachable JWKS give the same 401.');
+await mv(d,BACK_A,id);badge('401','token refused','no');return}
+await verify(R,id,d);
+const sup=s==='super';
+say(R,'Authentication to Role mapping','extract_roles_from_token(), extract_org_from_token()','Reads realm_access.roles and default_organization (or the first entry of organization). sync_user_permissions_from_roles() sets is_staff and is_superuser from KEYCLOAK_DJANGO_STAFF_ROLES and KEYCLOAK_DJANGO_SUPERUSER_ROLES.');
+await mv(d,AR,id);
+if(sup){sub('s-role','DJANGO_SUPERADMIN');
+say(R,'Role mapping','build_auth_claims() > attach_auth_claims()','DJANGO_SUPERADMIN gives is_superuser and platform_exempt (ORG_CHECK_EXEMPT_ROLES). The claims live on the user for this request only; Bearer requests never write the stored snapshot.')}
+else{const lv=s==='reader'?'READER':'WRITER';sub('s-role','orga: '+lv);
+say(R,'Role mapping','normalize_org_roles() > attach_auth_claims()','ROLE_ORGA_'+lv+' becomes {orga: '+lv+'}. With several levels for one organization the highest wins. Roles of other organizations stay in the map but only the default organization is used later.')}
+const perm=s==='reader'?'view':'change';
+if(sup){
+say(R,'Role mapping to Permission check','ViewGatedModelPermissions > user.has_perm("campaigns.change_campaign")','Django answers True for an active superuser before any backend runs, so no role level or app entitlement is read.');
+await mv(d,RP,id);sub('s-perm','Superuser: allowed')}
+else{
+say(R,'Role mapping to Permission check','ViewGatedModelPermissions > user.has_perm("campaigns.'+perm+'_campaign")',
+s==='reader'?'OrgRolePermissionBackend.has_perm(): LEVEL_ACTIONS lets READER view; the default organization must hold an OrganizationAppEntitlement for campaigns. Reads the database.'
+:'OrgRolePermissionBackend.has_perm(): LEVEL_ACTIONS lets WRITER view, add and change (delete needs ADMIN); the default organization must hold an OrganizationAppEntitlement for campaigns. Reads the database.');
+await mv(d,RP,id);await look(id,R.c,DB.perm);sub('s-perm',perm+' allowed')}
+say(R,'Permission check to Organization scope','OrgScopedPermission.has_permission()',sup?'get_request_org_context() reports exempt, so the caller passes for every organization (only DJANGO_SUPERADMIN is exempt, not DJANGO_STAFF).':'org_role_level(roles, default organization) finds a level in orga, so the caller is a member. Only the default organization counts; roles for another organization would not help.');
+await mv(d,PO,id);sub('s-org',sup?'Exempt':'Member of orga');
+if(s==='cross'){
+say(R,'Organization scope to view','CampaignViewSet.get_queryset() > org_scoped_queryset()','Queryset filtered with organization__slug="orga". The campaign of orgb is not in it, so get_object() raises Http404 and has_object_permission() never runs. Database lookup, no match.');
+await mv(d,OV,id);await look(id,R.c,DB.view);sub('s-view','Object not in queryset');
+say(R,'view to caller','404 Not Found','404, not 403: the API does not reveal that an object of another organization exists.');
+await mv(d,BACK_V,id);badge('404','hidden, not 403','no');return}
+if(s==='reader'){
+say(R,'Organization scope to view','CampaignViewSet.get_queryset() > org_scoped_queryset()','Queryset filtered with organization__slug="orga": the list contains campaigns of orga only.');
+await mv(d,OV,id);await look(id,R.c,DB.view);sub('s-view','orga rows only');
+say(R,'view to caller','200 OK, paginated list','A filtered result: campaigns of other organizations are simply absent.');
+await mv(d,BACK_V,id);badge('200','orga rows only','ok');return}
+if(sup){
+say(R,'Organization scope to view','CampaignViewSet.get_queryset() > org_scoped_queryset()','Exempt caller: the queryset is returned unfiltered, so the campaign of orgb is found. has_object_permission() passes for the exempt caller.');
+await mv(d,OV,id);await look(id,R.c,DB.view);sub('s-view','All organizations');
+say(R,'view to caller','200 OK','The change is saved on a campaign of another organization.');
+await mv(d,BACK_V,id);badge('200','all organizations','ok');return}
+say(R,'Organization scope to view','CampaignViewSet.get_queryset() > get_object() > has_object_permission()','The campaign is in the orga-filtered queryset. OrgScopedPermission.has_object_permission() compares its organization slug with the default organization: equal, so the change is allowed.');
+await mv(d,OV,id);await look(id,R.c,DB.view);sub('s-view','Object of orga');
+say(R,'view to caller','200 OK','The campaign is updated (CampaignWriteSerializer).');
+await mv(d,BACK_V,id);badge('200','changed','ok');
+}catch(e){if(e!==0)throw e}finally{d.remove()}
+}
+start('anon');
+</script>
+</body>
+</html>

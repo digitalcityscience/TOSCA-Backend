@@ -26,6 +26,7 @@ from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from tosca_api.apps.authentication.backends import KeycloakTokenAuthentication
+from tosca_api.apps.ogcapi import schema
 from tosca_api.apps.organizations.permissions import get_request_org_context
 
 TAG = "OGC API - Processes"
@@ -176,7 +177,13 @@ class OgcApiView(APIView):
 
 
 class LandingView(OgcApiView):
-    @extend_schema(tags=[TAG], summary="OGC API landing page", responses=JSON_OBJECT)
+    @extend_schema(
+        tags=[TAG],
+        summary="OGC API landing page",
+        description=f"Entry point of the OGC API - Processes facade: links to the API definition, conformance, processes and jobs. {schema.PART1}\n\n{schema.ACCESS}",
+        operation_id="ogcapi_landing",
+        responses={200: schema.LandingPageSerializer, **schema.ERR_AUTH},
+    )
     def get(self, request):
         return Response(
             {
@@ -198,6 +205,12 @@ class LandingView(OgcApiView):
 
 
 class ConformanceView(OgcApiView):
-    @extend_schema(tags=[TAG], summary="Conformance classes", responses=JSON_OBJECT)
+    @extend_schema(
+        tags=[TAG],
+        summary="Conformance classes",
+        description=f"The OGC API - Processes conformance classes the API implements. {schema.PART1}\n\n{schema.ACCESS}",
+        operation_id="ogcapi_conformance",
+        responses={200: schema.ConformanceSerializer, **schema.ERR_AUTH},
+    )
     def get(self, request):
         return Response({"conformsTo": CONFORMANCE_CLASSES})

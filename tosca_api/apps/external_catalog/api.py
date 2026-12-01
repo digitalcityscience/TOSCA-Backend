@@ -9,7 +9,8 @@ observations straight from the external services.
 
 from __future__ import annotations
 
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiExample, OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -18,6 +19,39 @@ from rest_framework.views import APIView
 from . import api_schema
 from .models import Category, CategoryItem, ExternalService
 from .visibility import ExternalCatalogVisibilityService as Visibility
+
+
+_ACCESS = (
+    "Access: anonymous, no token needed. A valid Keycloak Bearer token (or admin session) also lists rows with "
+    "visibility PRIVATE; an invalid token returns 401. This controls only what TOSCA lists: the remote data stays "
+    "publicly reachable, and TOSCA serves metadata only. Clients load features and observations from the remote "
+    "service's `base_url` directly. Not paginated."
+)
+_UNAUTHORIZED = OpenApiResponse(api_schema.NotFoundSchema, description="Invalid or expired Bearer token.")
+
+_CATEGORY_EXAMPLE = OpenApiExample(
+    "OGC API Features item",
+    response_only=True,
+    value={
+        "slug": "environment",
+        "title": "Environment",
+        "description": "",
+        "items": [
+            {
+                "id": "6d0a3c8e-4b17-4f92-a5d1-7e2b9c0f3a84",
+                "title": "Air quality",
+                "description": "",
+                "service": "berlin-ogc",
+                "service_type": "ogc_api_features",
+                "ogc": {"dataset_id": "air", "dataset_title": "Air quality", "collection_id": "stations"},
+                "defaults": {"properties": [], "filter": []},
+                "style": {"color": "#3388ff"},
+                "loading": {"min_zoom": 12.0},
+                "availability": {"state": "OK", "feature_count": 1200, "checked_at": "2026-06-01T09:00:00+00:00"},
+            }
+        ],
+    },
+)
 
 
 def _authenticated(request) -> bool:
@@ -84,8 +118,10 @@ class ExternalServiceListView(APIView):
     @extend_schema(
         tags=["catalog: external"],
         summary="External services and their capabilities",
-        description="Active services; PRIVATE ones only for signed-in callers (Bearer token).",
-        responses={200: api_schema.ExternalServiceSchema(many=True)},
+        description=(
+            _ACCESS + " Lists active services ordered by `title`, then `slug`. SensorThings services also carry `mqtt_url`."
+        ),
+        responses={200: api_schema.ExternalServiceSchema(many=True), 401: _UNAUTHORIZED},
     )
     def get(self, request):
         services = Visibility.services(authenticated=_authenticated(request))
@@ -100,8 +136,11 @@ class ExternalCategoryListView(APIView):
     @extend_schema(
         tags=["catalog: external"],
         summary="Curated external categories (sidebar list)",
-        description="Listed categories with at least one listed item, in display order.",
-        responses={200: api_schema.ExternalCategorySummarySchema(many=True)},
+        description=(
+            _ACCESS + " A category is listed only when it is active and has at least one listed item; ordered by "
+            "`display_order`, then `title`."
+        ),
+        responses={200: api_schema.ExternalCategorySummarySchema(many=True), 401: _UNAUTHORIZED},
     )
     def get(self, request):
         categories = Visibility.categories(authenticated=_authenticated(request))
@@ -127,7 +166,20 @@ class ExternalCategoryDetailView(APIView):
     @extend_schema(
         tags=["catalog: external"],
         summary="One external category with its items",
-        responses={200: api_schema.ExternalCategoryDetailSchema, 404: api_schema.NotFoundSchema},
+        description=(
+            _ACCESS + " An item is listed only when its category and its service are listed; items are ordered by "
+            "`display_order`, then `title`. `ogc` and `defaults` appear on `ogc_api_features` items, `sensorthings` on "
+            "`sensorthings` items instead."
+        ),
+        parameters=[
+            OpenApiParameter("slug", OpenApiTypes.STR, OpenApiParameter.PATH, description="Category slug, from the category list.")
+        ],
+        examples=[_CATEGORY_EXAMPLE],
+        responses={
+            200: api_schema.ExternalCategoryDetailSchema,
+            401: _UNAUTHORIZED,
+            404: OpenApiResponse(api_schema.NotFoundSchema, description="`Category not found.` (unknown, inactive or not listed)"),
+        },
     )
     def get(self, request, slug: str):
         try:

@@ -1,6 +1,6 @@
 """Data needs (``x-tosca.dataNeeds``): TOSCA layers that provide a process's data.
 
-Contract: ``docs/development/geosimulations-simulation-data-needs.md``. An admin binds a
+Contract: ``docs/api/geosimulations-data-needs.md``. An admin binds a
 PostGIS ``Layer`` to a need (``SimulationDataBinding``). For each run TOSCA
 then exports the layer (attributes renamed and values mapped, clipped to the
 study area, the run's edits applied) as a GeoPackage that the runner fetches

@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geodata sync and catalog</title>
+<style>
+:root{
+  --bg:#ffffff;--surface:#f6f7f8;--border:#d9dde2;--border-strong:#aab1b9;--text:#1c2024;--text-secondary:#5f6b76;--accent:#0f766e;
+  --teal-fill:#e1f5ee;--teal-line:#0f6e56;--teal-th:#085041;
+  --purple-fill:#eeedfe;--purple-line:#534ab7;--purple-th:#3c3489;
+  --coral-fill:#faece7;--coral-line:#993c1d;--coral-th:#712b13;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#14171a;--surface:#1d2226;--border:#343b42;--border-strong:#56606a;--text:#e8ebee;--text-secondary:#9aa5b1;--accent:#2dd4bf;
+  --teal-fill:#04342c;--teal-line:#5dcaa5;--teal-th:#9fe1cb;
+  --purple-fill:#26215c;--purple-line:#afa9ec;--purple-th:#cecbf6;
+  --coral-fill:#4a1b0c;--coral-line:#f0997b;--coral-th:#f5c4b3;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 32px}
+h1{font-size:24px;line-height:1.25;margin:0 0 6px}
+.lead{margin:0 0 12px;color:var(--text-secondary)}
+details{margin:0 0 14px;font-size:14px;color:var(--text-secondary)}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+details ul{margin:6px 0 0;padding-left:20px}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+button{font:inherit;font-size:14px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.speed{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary);margin-left:auto}
+.speed input{width:110px;accent-color:var(--accent)}
+#spo{min-width:32px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin:0 0 6px}
+.legend svg{vertical-align:-1px}
+.diagram{overflow-x:auto}
+.diagram svg{display:block;width:100%;min-width:560px;height:auto}
+.box{fill:var(--surface);stroke:var(--border-strong);stroke-width:.5}
+.th{font-size:14px;font-weight:500;fill:var(--text)}
+.ts{font-size:12px;fill:var(--text-secondary)}
+.c-teal rect{fill:var(--teal-fill);stroke:var(--teal-line)}.c-teal .th{fill:var(--teal-th)}.c-teal .ts{fill:var(--teal-line)}
+.c-purple rect{fill:var(--purple-fill);stroke:var(--purple-line)}.c-purple .th{fill:var(--purple-th)}.c-purple .ts{fill:var(--purple-line)}
+.c-coral rect{fill:var(--coral-fill);stroke:var(--coral-line)}.c-coral .th{fill:var(--coral-th)}.c-coral .ts{fill:var(--coral-line)}
+#log{min-height:340px;margin-top:8px}
+.row{display:grid;grid-template-columns:190px minmax(0,1fr);gap:10px;font-size:13px;padding:6px 0;border-bottom:.5px solid var(--border)}
+.row .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px}
+.row code{font-size:12px;overflow-wrap:anywhere}
+.row .note{color:var(--text-secondary);font-size:12px}
+footer{margin-top:16px;font-size:12px;color:var(--text-secondary)}
+footer p{margin:0 0 4px}
+@media (max-width:520px){.row{grid-template-columns:minmax(0,1fr);gap:2px}.speed{margin-left:0}}
+</style>
+</head>
+<body>
+<main>
+<h1>Geodata sync and catalog</h1>
+<p class="lead">How geodata gets from GeoServer into the TOSCA catalog and out to the web app, with the call, function or command behind each step.</p>
+<details open><summary>How to read this</summary>
+<ul>
+<li>Press a scenario button. The log under the diagram names the call or function behind every movement. "No HTTP" means it happens inside TOSCA.</li>
+<li>Filled dots are requests or commands, rings are answers or data coming back, and a grey ring starts a background thread. The colour of the dot is the scenario.</li>
+<li>"Engine" is a registered GeoServer. It appears as <code>{provider_id}</code> in catalog URLs and as <strong>Geodata Providers</strong> in the Django admin.</li>
+<li>Map tiles bypass the TOSCA backend: the catalog only hands the web app the engine's public URL. Timings are compressed; the speed slider and Pause change the pace.</li>
+</ul></details>
+<h2 class="sr-only">Animated flow of geodata between the Django admin, the web app, the TOSCA backend with its sync service, local catalog, external catalog and catalog API, GeoServer, PostGIS and an external OGC service, with a log naming the call behind each movement. Five scenarios: sync an engine, publish a layer from a PostGIS table, the web app loads the catalog, the web app draws a layer from GeoServer directly, and load an external catalog.</h2>
+<div class="controls">
+<button type="button" id="b-sync" aria-pressed="false" onclick="play('sync')">1 Sync an engine</button>
+<button type="button" id="b-pub" aria-pressed="false" onclick="play('pub')">2 Publish a layer</button>
+<button type="button" id="b-load" aria-pressed="false" onclick="play('load')">3 Web app loads catalog</button>
+<button type="button" id="b-draw" aria-pressed="false" onclick="play('draw')">4 Web app draws a layer</button>
+<button type="button" id="b-ext" aria-pressed="false" onclick="play('ext')">5 External catalog</button>
+<button type="button" id="pp" aria-pressed="false">Pause</button>
+<label class="speed">Speed
+<input type="range" id="sp" min="0.4" max="2" step="0.1" value="1" oninput="SP=+this.value;spo.textContent=SP.toFixed(1)+'x'">
+<span id="spo">1.0x</span></label>
+</div>
+<div class="legend">
+<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="#1D9E75"/></svg> Request or command</span>
+<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="none" stroke="#1D9E75" stroke-width="1.5"/></svg> Answer or data back</span>
+<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="none" stroke="#888780" stroke-width="1.5"/></svg> Background thread starts</span>
+</div>
+<div class="diagram">
+<svg viewBox="0 0 680 400" role="img">
+<title>Geodata sync and catalog with API calls</title>
+<desc>An editor in the Django admin drives the sync service and the external catalog inside the TOSCA backend. The sync service talks to GeoServer and PostGIS and writes the local catalog. The catalog API reads the local and external catalogs for the web app. The web app loads map tiles from GeoServer and features from external services directly.</desc>
+<rect x="156" y="10" width="312" height="320" rx="8" fill="none" stroke="var(--border-strong)" stroke-width="0.5" stroke-dasharray="4 4"/>
+<text class="ts" x="170" y="28">TOSCA backend</text>
+<g fill="none" stroke="var(--border-strong)" stroke-width="1">
+<path d="M144 68H170"/><path d="M76 96V113H390V130"/><path d="M238 96V130"/>
+<path d="M306 68H500"/><path d="M306 82H474V150H500"/><path d="M582 96V130"/>
+<path d="M458 158H482V328H500"/>
+<path d="M238 186V250"/><path d="M390 186V250"/><path d="M144 278H170"/>
+<path d="M458 270H582V250"/>
+<path d="M76 306V376H672V190H664"/><path d="M672 328H664"/>
+</g>
+<text class="ts" x="250" y="368">Direct from the engine's public URL (base_url)</text>
+<rect class="box" x="8" y="40" width="136" height="56" rx="8"/>
+<text class="th" x="76" y="59" text-anchor="middle" dominant-baseline="central">Editor</text>
+<text class="ts" x="76" y="78" text-anchor="middle" dominant-baseline="central">Django admin</text>
+<rect class="box" x="8" y="250" width="136" height="56" rx="8"/>
+<text class="th" x="76" y="269" text-anchor="middle" dominant-baseline="central">Web app</text>
+<text class="ts" id="t-web" x="76" y="288" text-anchor="middle" dominant-baseline="central">Browser</text>
+<rect class="box" x="170" y="40" width="136" height="56" rx="8"/>
+<text class="th" x="238" y="59" text-anchor="middle" dominant-baseline="central">Engine registry</text>
+<text class="ts" x="238" y="78" text-anchor="middle" dominant-baseline="central">and sync service</text>
+<rect class="box" x="170" y="130" width="136" height="56" rx="8"/>
+<text class="th" x="238" y="149" text-anchor="middle" dominant-baseline="central">Local catalog</text>
+<text class="ts" id="t-db" x="238" y="168" text-anchor="middle" dominant-baseline="central">Database</text>
+<rect class="box" x="322" y="130" width="136" height="56" rx="8"/>
+<text class="th" x="390" y="149" text-anchor="middle" dominant-baseline="central">External catalog</text>
+<text class="ts" id="t-ext" x="390" y="168" text-anchor="middle" dominant-baseline="central">Index idle</text>
+<rect class="box" x="170" y="250" width="288" height="56" rx="8"/>
+<text class="th" x="314" y="269" text-anchor="middle" dominant-baseline="central">Catalog API</text>
+<text class="ts" x="314" y="288" text-anchor="middle" dominant-baseline="central">/api/v1/catalog/, read-only</text>
+<g class="c-purple"><rect x="500" y="40" width="164" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="582" y="59" text-anchor="middle" dominant-baseline="central">PostGIS</text>
+<text class="ts" x="582" y="78" text-anchor="middle" dominant-baseline="central">Feature tables</text></g>
+<g class="c-teal"><rect x="500" y="130" width="164" height="120" rx="8" stroke-width="0.5"/>
+<text class="th" x="582" y="152" text-anchor="middle" dominant-baseline="central">GeoServer engine</text>
+<text class="ts" x="582" y="176" text-anchor="middle" dominant-baseline="central">REST API: /rest</text>
+<text class="ts" x="582" y="196" text-anchor="middle" dominant-baseline="central">OGC: /wms, /gwc (WMTS)</text>
+<text class="ts" id="t-gs" x="582" y="226" text-anchor="middle" dominant-baseline="central">Idle</text></g>
+<g class="c-coral"><rect x="500" y="300" width="164" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="582" y="319" text-anchor="middle" dominant-baseline="central">External service</text>
+<text class="ts" x="582" y="338" text-anchor="middle" dominant-baseline="central">OGC API, SensorThings</text></g>
+<g id="dots"></g>
+</svg>
+</div>
+<div id="log" role="log" aria-live="off"></div>
+<footer>
+<p>Simplified: the web app's request order in scenario 3 and the tile requests in scenario 4 follow the catalog API and its docs, not the web app code (a separate repository). Per-item error handling, org write checks, caching headers, retries and the roles and access-rule sync to GeoServer are left out.</p>
+<p>The sync actions run inside the admin request. Catalog loads and availability checks run in a background thread, or as a Celery task when <code>TOSCA_TASK_BACKEND=celery</code>; there is no queue by default. Scenario 4 shows the group render manifest: its tile URLs are built from the engine's public URL.</p>
+</footer>
+</main>
+<script>
+const NS='http://www.w3.org/2000/svg',G=document.getElementById('dots');
+// Users who prefer reduced motion start paused and press Play.
+let PAUSED=matchMedia('(prefers-reduced-motion: reduce)').matches,SP=1,RUN=0;
+const spo=document.getElementById('spo'),pp=document.getElementById('pp'),log=document.getElementById('log');
+function paintPause(){pp.textContent=PAUSED?'Play':'Pause';pp.setAttribute('aria-pressed',PAUSED)}
+pp.onclick=()=>{PAUSED=!PAUSED;paintPause()};paintPause();
+const S={
+sync:{c:'#1D9E75',b:'b-sync'},pub:{c:'#7F77DD',b:'b-pub'},load:{c:'#D85A30',b:'b-load'},draw:{c:'#378ADD',b:'b-draw'},ext:{c:'#BA7517',b:'b-ext'}};
+const T0={'t-web':'Browser','t-db':'Database','t-ext':'Index idle','t-gs':'Idle'};
+function settext(o){for(const k in o)document.getElementById(k).textContent=o[k]}
+const rev=a=>a.slice().reverse();
+// Routes follow the connectors drawn in the diagram.
+const R={
+ES:[[76,68],[238,68]],
+EX:[[76,68],[76,113],[390,113],[390,158]],
+SD:[[238,68],[238,158]],
+SP:[[290,68],[600,68]],
+SG:[[290,82],[474,82],[474,150],[600,150]],
+XE:[[390,158],[482,158],[482,328],[600,328]],
+WA:[[76,278],[314,278]],
+WD:[[76,278],[238,278],[238,158]],
+WX:[[76,278],[390,278],[390,158]],
+AG:[[314,270],[582,270],[582,200]],
+WG:[[76,278],[76,376],[672,376],[672,190],[600,190]],
+WE:[[76,278],[76,376],[672,376],[672,328],[600,328]]};
+const OUT=[[238,68],[76,68]];
+const SC={
+sync:[
+{r:'editor to sync service',c:'sync_engines(modeladmin, request, queryset)',n:'Django admin, Geodata Providers list: staff select engines and run the action "Sync selected providers into the local catalog". It runs inside this request.',m:R.ES},
+{r:'sync service, internal',c:'EngineClientFactory.create_sync_service(engine) > GeoServerSyncService.sync_all_resources(created_by=user)',n:'No HTTP. Builds a GeoServerClient from the engine URL and decrypted admin password. An inactive engine is skipped. Order: workspaces, stores, styles, layers.',t:{'t-gs':'Syncing'}},
+{r:'sync service to GeoServer',c:'GET /rest/workspaces',n:'GeoServerClient.get_workspaces(). A connection error stops the sync with "Engine unreachable".',m:R.SG,b:1},
+{r:'sync service to local catalog',c:'WorkspaceSyncer._upsert_workspaces()',n:'No HTTP. Workspace.get_or_create per remote workspace; sync_state SYNCED, last_sync_at set. Workspaces missing remotely are deleted.',m:R.SD,t:{'t-db':'workspaces SYNCED'}},
+{r:'sync service to GeoServer',c:'GET /rest/workspaces/{ws}/datastores, then /datastores/{store}.json and /coveragestores.json',n:'StoreSyncer: GeoServerClient.get_datastores(ws) reads host, database and schema of each store.',m:R.SG,b:1},
+{r:'sync service to local catalog',c:'StoreSyncer._upsert_stores()',n:'No HTTP. Store.update_or_create, sync_state SYNCED. The store password is never overwritten. Stores gone remotely are deleted.',m:R.SD,t:{'t-db':'stores SYNCED'}},
+{r:'sync service to GeoServer',c:'GET /rest/styles and /rest/workspaces/{ws}/styles, then GET .../styles/{name}.mbstyle or .sld',n:'StyleSyncer: get_styles() lists them, get_style_content() fetches the style body.',m:R.SG,b:1},
+{r:'sync service to GeoServer',c:'GET /rest/workspaces/{ws}/datastores/{store}/featuretypes, then .../featuretypes/{name}.json',n:'LayerSyncer: get_layers(ws) and get_featuretype_detail() give attributes and bounds. Rasters use .../coveragestores/{store}/coverages/{name}.json.',m:R.SG,b:1},
+{r:'sync service to local catalog',c:'LayerSyncer._upsert_layers()',n:'No HTTP. Layer.update_or_create with publishing_state PUBLISHED, sync_state SYNCED, plus style assignments. A failing item gets sync_state FAILED and last_sync_error; the catalog hides FAILED and STALE.',m:R.SD,t:{'t-db':'layers SYNCED','t-gs':'Idle'}},
+{r:'sync service to editor',c:'modeladmin.message_user(...)',n:'"Sync complete: workspaces n created / m deleted, stores ..., layers ...".',m:OUT,k:'ring'}],
+pub:[
+{r:'editor to sync service',c:'Layers > publish_postgis_view() with PublishPostGISForm',n:'Django admin, "Publish Layer from PostGIS". Staff only; has_org_write_access(..., required="WRITER") on the workspace.',m:R.ES},
+{r:'admin form to PostGIS',c:'tables_for_store_view() > postgis_inspector.get_geometry_tables()',n:'Fills the table list while the form is open: reads geometry tables from the store database, not through GeoServer.',m:R.SP,b:1},
+{r:'sync service to GeoServer',c:'LayerService.publish_postgis() > client.get_layer_info()',n:'Checks the layer name is free; an existing one returns LAYER_ALREADY_EXISTS and nothing is written.',m:R.SG,b:1},
+{r:'sync service to GeoServer',c:'POST /rest/workspaces/{ws}/datastores/{store}/featuretypes',n:'GeoServerClient.publish_featuretype(): XML with name, nativeName (the table), title, srs EPSG:{srid}, advertised true. Then the bounding boxes are recalculated; a failure there only logs a warning.',m:R.SG,t:{'t-gs':'Publishing'}},
+{r:'GeoServer to PostGIS',c:'(GeoServer opens the table through the store)',n:'Done by GeoServer itself while it creates the feature type and its bounds; TOSCA code does not run here.',m:[[582,150],[582,68]],b:1},
+{r:'GeoServer to sync service',c:'client.verify_featuretype() > list .../datastores/{store}/featuretypes',n:'The feature type must appear in the store list, otherwise publish fails with "could not be verified".',m:rev(R.SG),k:'ring',t:{'t-gs':'Idle'}},
+{r:'sync service to PostGIS',c:'LayerService._get_bbox() > postgis_inspector.get_table_bbox()',n:'Direct query of the table extent with the store credentials; best effort, None on error.',m:R.SP,b:1},
+{r:'sync service to local catalog',c:'Layer.objects.get_or_create(...) in transaction.atomic()',n:'No HTTP. publishing_state PUBLISHED, sync_state SYNCED, is_public true, remote_identifier "{ws}:{layer}", published_at set.',m:R.SD,t:{'t-db':'layer SYNCED'}},
+{r:'sync service to GeoServer',c:'refresh_resource_metadata() > GET .../featuretypes/{name}.json',n:'Stores the feature attributes and WGS84 extent on the layer. A failure here never fails the publish.',m:R.SG,b:1},
+{r:'sync service to GeoServer',c:'sync_styles_for_scope(ws) and sync_layers_for_workspace(ws)',n:'The view then re-syncs the workspace: GeoServer GETs as in scenario 1, results written to the local catalog. Redirect to the Layer list with "published".',m:R.SG,b:1}],
+load:[
+{r:'web app to catalog API',c:'GET /api/v1/catalog/providers',n:'ProviderListV1View > ProviderQueryService.list_providers(): active engines only, as {id, name, base_url}. base_url is the public URL, never the internal one. No token needed; a Bearer token widens later answers.',m:R.WD,b:1,t:{'t-web':'Loading catalog'}},
+{r:'web app to catalog API',c:'GET /api/v1/catalog/providers/{provider_id}/workspaces',n:'WorkspaceListV1View. A workspace is listed when its sync_state is not FAILED or STALE, it is on an active engine and holds a visible layer or a valid group (2+ members).',m:R.WD,b:1},
+{r:'web app to catalog API',c:'GET .../providers/{provider_id}/layers  or  .../workspaces/{ws}/layers',n:'GlobalLayerListV1View / WorkspaceLayerListV1View. Layer must be PUBLISHED; layer, store and workspace not FAILED or STALE. Anonymous: is_public and public workspace. Organization member: plus own workspaces. Superadmin: all.',m:R.WD,b:1},
+{r:'web app to catalog API',c:'GET .../workspaces/{ws}/layers/{layer_name}',n:'LayerInfoV1View: same visibility filters, 404 "Layer not found." otherwise. Local record first.',m:R.WA},
+{r:'catalog API to GeoServer',c:'GeoServerRemoteService.get_layer_info(layer)',n:'Best effort: copies extra layer attributes from the engine. If the engine is unreachable, the local record answers alone.',m:R.AG,b:1,e:rev(R.WA)},
+{r:'web app to catalog API',c:'GET .../workspaces/{ws}/resources/{layer_name}',n:'LayerDetailV1View.',m:R.WA},
+{r:'catalog API to GeoServer',c:'GET /rest/workspaces/{ws}/datastores/{store}/featuretypes/{layer}.json',n:'GeoServerRemoteService.get_layer_resource_detail() (coverages for GeoTIFF). Without an answer TOSCA fills the document from its own records with empty bounding boxes.',m:R.AG,b:1,e:rev(R.WA)},
+{r:'web app to catalog API',c:'GET .../providers/{provider_id}/styles and .../styles/{style_ref}',n:'StyleDetailV1View: only valid styles, global or in a public or own-organization workspace. Body from the database: MBStyle JSON (sprite URL rewritten to the hashed one) or SLD XML.',m:R.WD,b:1},
+{r:'web app to catalog API',c:'GET .../sprites/{sprite_id}.json > redirect > .../sprites/{sprite_id}/{content_hash}.png',n:'SpriteAssetV1View: the plain URL redirects (no-cache) to the hashed one, served as immutable.',m:R.WD,b:1},
+{r:'web app to catalog API',c:'GET .../workspaces/{ws}/groups/{group}/legend',n:'LayerGroupLegendV1View: the stored legend image, ETag = content hash. Groups only; it never calls GeoServer.',m:R.WD,b:1,t:{'t-web':'Browser'}}],
+draw:[
+{r:'web app to catalog API',c:'GET /api/v1/catalog/providers',n:'Gave the web app base_url, the engine public_url (see scenario 3). This is the last TOSCA call needed for plain map data.',m:R.WA,b:1,t:{'t-web':'Drawing map'}},
+{r:'web app to catalog API',c:'GET .../workspaces/{ws}/groups/{group}',n:'LayerGroupDetailV1View: MapLibre sources whose tile URLs are built by render_manifest.build_source() from the engine public_url.',m:R.WD,b:1},
+{r:'web app to GeoServer',c:'GET {base_url}/wms?REQUEST=GetMap&SERVICE=WMS&VERSION=1.3.0&LAYERS={ws}:{layer}&STYLES=...&CRS=EPSG:3857&TILED=true&BBOX=...',n:'Raster layers and SLD-styled layers: 256 px PNG tiles. The request goes straight to GeoServer, not through the TOSCA backend.',m:R.WG,b:1,t:{'t-gs':'Serving tiles'}},
+{r:'web app to GeoServer',c:'GET {base_url}/gwc/service/wmts?REQUEST=GetTile&TILEMATRIXSET=EPSG:900913&LAYER={ws}:{layer}&FORMAT=application/vnd.mapbox-vector-tile',n:'MBStyle-styled vector layers: GeoWebCache vector tiles, drawn in the browser with the style from the catalog. No WFS call is made by the catalog code.',m:R.WG,b:1},
+{r:'web app, internal',c:'MapLibre draws the tiles with the style',n:'No TOSCA backend row follows: the backend only supplied addresses and styles. Private workspaces are limited by the access rules TOSCA pushed to GeoServer (GeoServerSecuritySyncService).',t:{'t-gs':'Idle','t-web':'Browser'}}],
+ext:[
+{r:'editor to external catalog',c:'ExternalServiceAdmin.load_catalog(request, queryset)',n:'Django admin, External Services: action "Load catalog (runs in the background, up to a few minutes)". Calls harvest.start_in_background(service).',m:R.EX},
+{r:'external catalog, internal',c:'harvest.claim(service) > transaction.on_commit(_spawn)',n:'No HTTP. An atomic update sets catalog_load_started_at. A load younger than 15 minutes (STALE_AFTER) is skipped with a warning.',t:{'t-ext':'Index running'}},
+{r:'external catalog to editor',c:'self.message_user(...)',n:'"Loading the catalog of: ... Reload this page later." The page shows the state kept on the service row.',m:[[390,113],[76,113],[76,68]],k:'ring'},
+{r:'external catalog, thread',c:'run_in_background(_background, "...tasks.harvest_service")',n:'core/task_backend.py: a daemon threading.Thread named external-catalog-load. With TOSCA_TASK_BACKEND=celery it enqueues the Celery task external_catalog.harvest instead.',m:[[390,158],[390,140],[420,140]],k:'grey'},
+{r:'external catalog to service',c:'GET {base_url}?f=json, then GET {landing_page}/collections?f=json',n:'remote.index_ogc_sources(), one request per dataset. SensorThings: GET {base}/Datastreams?$count=true&$top=0 and pages (index_sta_sources). Only the service host, public addresses only unless DEBUG, size and time limits.',m:R.XE,b:1},
+{r:'external catalog, internal',c:'harvest.store(service, rows) and refresh_items(service)',n:'No HTTP. In one transaction: ServiceSource rows replaced, item titles refreshed, catalog_loaded_at set, or catalog_load_error on failure. Staff then curate a Category from this index.',t:{'t-ext':'Index loaded'}},
+{r:'external catalog to service',c:'check_availability > health.start_in_background(item_ids) > health.check_item()',n:'Optional, same thread-or-Celery rule. OGC: GET {landing}/collections/{id}; SensorThings: GET {base}/Datastreams. Stores OK, MISSING or ERROR and the feature count.',m:R.XE,b:1},
+{r:'web app to catalog API',c:'GET /api/v1/catalog/external-services, /external-categories, /external-categories/{slug}',n:'ExternalServiceListView etc. read the database only. Anonymous: active, public rows. Signed in: private ones too. A category needs a listed item. Nothing is fetched from the remote service.',m:R.WX,b:1,t:{'t-web':'Reading list'}},
+{r:'web app to external service',c:'GET <collection items or Datastreams of the remote service>',n:'The browser loads features and observations straight from the remote service, not through TOSCA (docs/architecture/geodata.md).',m:R.WE,b:1,t:{'t-web':'Browser'}}]};
+function say(C,s){
+const row=document.createElement('div');row.className='row';
+const a=document.createElement('div');
+const b=document.createElement('span');b.className='dot';b.style.background=C;
+a.appendChild(b);a.appendChild(document.createTextNode(s.r));
+const c=document.createElement('div');const code=document.createElement('code');code.textContent=s.c;
+const n=document.createElement('div');n.className='note';n.textContent=s.n;
+c.appendChild(code);c.appendChild(n);row.appendChild(a);row.appendChild(c);
+log.insertBefore(row,log.firstChild);while(log.children.length>8)log.lastChild.remove()}
+function put(el,p){el.setAttribute('cx',p[0]);el.setAttribute('cy',p[1])}
+function dot(c,r){const e=document.createElementNS(NS,'circle');e.setAttribute('r',r);if(r>4){e.setAttribute('fill',c)}else{e.setAttribute('fill','none');e.setAttribute('stroke',c);e.setAttribute('stroke-width','1.5')}put(e,[-20,-20]);G.appendChild(e);return e}
+function seg(el,a,b){const me=RUN;return new Promise(r=>{const d=Math.hypot(b[0]-a[0],b[1]-a[1]);let k=0,last=performance.now();(function f(t){if(me!==RUN){r();return}if(!PAUSED)k=Math.min(1,k+Math.max(0,t-last)*0.09*SP/Math.max(d,1));last=t;put(el,[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]);k<1?requestAnimationFrame(f):r()})(last)})}
+async function mv(el,p){for(let i=1;i<p.length;i++)await seg(el,p[i-1],p[i])}
+function wait(ms){const me=RUN;return new Promise(r=>{let k=0,last=performance.now();(function f(t){if(me!==RUN){r();return}if(!PAUSED)k+=Math.max(0,t-last)*SP;last=t;k<ms?requestAnimationFrame(f):r()})(last)})}
+async function fly(C,path,kind){const p=dot(kind==='grey'?'#888780':C,kind==='dot'?6:4);await mv(p,path);p.remove()}
+async function play(key){
+const me=++RUN,C=S[key].c;
+G.textContent='';log.textContent='';settext(T0);
+for(const k in S){document.getElementById(S[k].b).setAttribute('aria-pressed',k===key)}
+for(;;){
+for(const s of SC[key]){
+if(me!==RUN)return;
+say(C,s);if(s.t)settext(s.t);
+if(s.m){const kind=s.k||'dot';await fly(C,s.m,kind);if(s.b)await fly(C,rev(s.m),'ring')}
+if(s.e)await fly(C,s.e,'ring');
+await wait(s.m?500:1600)}
+if(me!==RUN)return;
+await wait(4000);if(me!==RUN)return;
+G.textContent='';log.textContent='';settext(T0)}}
+play('sync');
+</script>
+</body>
+</html>

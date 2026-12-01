@@ -3,7 +3,7 @@
 	django-test django-test-unit django-test-integration test-geoserver \
 	django-createsuperuser uv-sync uv-install uv-add uv-lock ps clean \
 	sync-django-geoengine smoke-test list list-media list-test-media list-static media test-media static test test-integration \
-	reconcile-postgis-service-passwords configure-storage-cors seed-geosimulations
+	reconcile-postgis-service-passwords configure-storage-cors seed-geosimulations docs-schema
 
 # -------------------------------------------------
 # ENV selection (DEFAULT = dev) or prod
@@ -145,6 +145,9 @@ help:
 	@echo "  make set-env ENV=prod   - Persist prod environment for future make commands"
 	@echo "  make which-env          - Show active environment and compose file"
 	@echo "  dev reads .env.development, prod reads .env.production (copy the matching .example file)"
+	@echo ""
+	@echo "$(COLOR_GREEN)Documentation:$(COLOR_RESET)"
+	@echo "  make docs-schema      - Regenerate docs/architecture/tosca-schema-archimate.xml and docs/visuals/database-schema.html"
 	@echo ""
 	@echo "$(COLOR_GREEN)Image and release (no env file needed):$(COLOR_RESET)"
 	@echo "  make image [IMAGE=name:tag]   - Build the production image as CI does (default tosca-backend:dev)"
@@ -567,6 +570,15 @@ seed-geosimulations: which-env
 			import_simulation_package /tmp/geosim-seed.zip --organization $(ORG) --publish --skip-existing; \
 		docker compose --env-file $(ENV_FILE) -f $(COMPOSE_FILE) exec -T django rm -f /tmp/geosim-seed.zip; \
 	done
+
+# -------------------------------------------------
+# Documentation
+# -------------------------------------------------
+# Regenerate the schema docs (ArchiMate model and HTML explorer) from the live
+# database. Needs the dev stack up; never edit the outputs by hand.
+docs-schema: which-env
+	@echo "$(COLOR_BLUE)📚 Generating schema docs...$(COLOR_RESET)"
+	docker compose --env-file $(ENV_FILE) -f $(COMPOSE_FILE) exec -T django uv run python scripts/generate_schema_docs.py
 
 # Allow arguments to be passed to certain commands
 %:

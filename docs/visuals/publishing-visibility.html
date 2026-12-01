@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publishing and visibility</title>
+<style>
+:root{
+  --bg:#ffffff;--surface:#f6f7f8;--border:#d9dde2;--border-strong:#aab1b9;--text:#1c2024;--text-secondary:#5f6b76;--accent:#0f766e;
+  --teal-fill:#e1f5ee;--teal-line:#0f6e56;--teal-th:#085041;
+  --purple-fill:#eeedfe;--purple-line:#534ab7;--purple-th:#3c3489;
+  --coral-fill:#faece7;--coral-line:#993c1d;--coral-th:#712b13;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#14171a;--surface:#1d2226;--border:#343b42;--border-strong:#56606a;--text:#e8ebee;--text-secondary:#9aa5b1;--accent:#2dd4bf;
+  --teal-fill:#04342c;--teal-line:#5dcaa5;--teal-th:#9fe1cb;
+  --purple-fill:#26215c;--purple-line:#afa9ec;--purple-th:#cecbf6;
+  --coral-fill:#4a1b0c;--coral-line:#f0997b;--coral-th:#f5c4b3;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 32px}
+h1{font-size:24px;line-height:1.25;margin:0 0 6px}
+.lead{margin:0 0 12px;color:var(--text-secondary)}
+details{margin:0 0 14px;font-size:14px;color:var(--text-secondary)}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+details ul{margin:6px 0 0;padding-left:20px}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+button,select{font:inherit;font-size:14px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 12px}
+button{cursor:pointer}
+select{padding:6px 8px;width:100%}
+button:hover,select:hover{border-color:var(--accent)}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px;margin:0 0 10px}
+.ctl label{display:block;font-size:12px;color:var(--text-secondary)}
+.ctl label[hidden]{display:none}
+.hint{font-size:12px;color:var(--text-secondary);margin:0 0 10px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin:0 0 6px}
+.legend svg{vertical-align:-1px}
+.diagram{overflow-x:auto}
+.diagram svg{display:block;width:100%;min-width:560px;height:auto}
+.box{fill:var(--surface);stroke:var(--border-strong);stroke-width:.5}
+.th{font-size:14px;font-weight:500;fill:var(--text)}
+.ts{font-size:12px;fill:var(--text-secondary)}
+.gt{font-size:12px;font-weight:500}
+.g rect{fill:var(--surface);stroke:var(--border-strong)}
+.c-teal rect{fill:var(--teal-fill);stroke:var(--teal-line)}.c-teal .th{fill:var(--teal-th)}.c-teal .ts{fill:var(--teal-line)}
+.c-purple rect{fill:var(--purple-fill);stroke:var(--purple-line)}.c-purple .th{fill:var(--purple-th)}.c-purple .ts{fill:var(--purple-line)}
+.c-coral rect{fill:var(--coral-fill);stroke:var(--coral-line)}.c-coral .th{fill:var(--coral-th)}.c-coral .ts{fill:var(--coral-line)}
+@media (prefers-reduced-motion: no-preference){.g rect,.g text{transition:fill .25s,stroke .25s}}
+#verdict{margin:10px 0 0;padding:10px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface)}
+#verdict.ok{border-color:var(--teal-line);background:var(--teal-fill);color:var(--teal-th)}
+#verdict.no{border-color:var(--coral-line);background:var(--coral-fill);color:var(--coral-th)}
+#verdict .v{font-weight:600}
+#verdict .m{font-size:13px;margin-top:4px}
+#verdict code{font-size:12px;overflow-wrap:anywhere}
+#log{margin-top:8px}
+.row{display:grid;grid-template-columns:190px minmax(0,1fr);gap:10px;font-size:13px;padding:6px 0;border-bottom:.5px solid var(--border)}
+.row .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px}
+.row code{font-size:12px;overflow-wrap:anywhere}
+.row .note{color:var(--text-secondary);font-size:12px}
+.sec{font-size:13px;font-weight:600;margin:12px 0 0;color:var(--text-secondary)}
+footer{margin-top:16px;font-size:12px;color:var(--text-secondary)}
+footer p{margin:0 0 4px}
+@media (max-width:520px){.row{grid-template-columns:minmax(0,1fr);gap:2px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Publishing and visibility</h1>
+<p class="lead">What a campaign's visibility, an item's status and the caller's organization decide about what the public API returns, and which media storage alias the item's files end up in.</p>
+<details open><summary>How to read this</summary>
+<ul>
+<li>Change a control or press a preset. The diagram, the verdict and the table update at once.</li>
+<li>Each box holds gates. PASS means the rule is met, BLOCK means it is not. BYPASS means a rule is not met but the caller's access skips it.</li>
+<li>A caller from the owning organization, or with the platform-exempt role, is not held back by the public rules. Everyone else needs every public rule to pass.</li>
+<li>The table lists every rule in the order it is checked, with the method or function that implements it.</li>
+</ul></details>
+<h2 class="sr-only">Interactive explorer. Choose campaign visibility and status, an item type with its status and visibility, and a caller. A diagram of gates from campaign to item to API response, a verdict, the media storage alias and a table of rules with their code locations update immediately.</h2>
+
+<div class="controls" id="presets" role="group" aria-label="Presets"></div>
+<div class="ctl">
+<label>Campaign visibility<select id="cv"><option value="public">public</option><option value="private">private</option></select></label>
+<label>Campaign status<select id="cs"><option value="draft">draft</option><option value="active">active</option><option value="archived">archived</option></select></label>
+<label>Item type<select id="ty"><option value="story">GeoStory</option><option value="event">Event</option><option value="feedback">Feedback</option></select></label>
+<label>Item status<select id="st"></select></label>
+<label id="ivl">Item visibility<select id="iv"><option value="public">public</option><option value="private">private</option></select></label>
+<label>Caller<select id="ca">
+<option value="anon">Anonymous</option>
+<option value="user">Signed in, no organization role</option>
+<option value="member">Member of the owning organization</option>
+<option value="other">Member of another organization</option>
+<option value="exempt">Platform-exempt role (DJANGO_SUPERADMIN)</option></select></label>
+<label>Request<select id="rq"><option value="detail">Detail (one item)</option><option value="list">List</option></select></label>
+</div>
+<p class="hint" id="hint"></p>
+<div class="legend">
+<span><svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" rx="3" fill="#1D9E75"/></svg> PASS</span>
+<span><svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" rx="3" fill="#D85A30"/></svg> BLOCK</span>
+<span><svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" rx="3" fill="#7F77DD"/></svg> BYPASS by caller access</span>
+<span><svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" rx="3" fill="none" stroke="#888780"/></svg> Not applicable or no effect</span>
+</div>
+<div class="diagram">
+<svg viewBox="0 0 680 232" role="img">
+<title>Campaign, item and API response gates</title>
+<desc>Three boxes joined by arrows. The campaign box checks visibility. The item box checks status, its own visibility and the list filter. The API response box shows whether the public rules are met, what the caller's access adds and whether the item is returned.</desc>
+<g fill="none" stroke="var(--border-strong)" stroke-width="1"><path d="M210 116H238"/><path d="M442 116H470"/></g>
+<rect class="box" x="8" y="10" width="202" height="212" rx="8"/>
+<text class="th" x="20" y="30">Campaign</text>
+<rect class="box" x="238" y="10" width="204" height="212" rx="8"/>
+<text class="th" x="250" y="30">Item</text><text class="ts" id="itl" x="436" y="30" text-anchor="end"></text>
+<rect class="box" x="470" y="10" width="202" height="212" rx="8"/>
+<text class="th" x="482" y="30">API response</text>
+<g id="gates"></g>
+</svg>
+</div>
+<div id="verdict" role="status" aria-live="polite"></div>
+<p class="sec">Rules evaluated, in order</p>
+<div id="log"></div>
+<footer>
+<p>Simplifies: it assumes the caller belongs to the item's organization when marked a member, and a media asset that is already linked to the campaign and embedded in the item. Event lists also keep only upcoming events unless <code>include_past</code> is set. Filters such as <code>campaign_id</code> only narrow the result. Archived storage needs <code>S3_ARCHIVE_BUCKET_NAME</code>.</p>
+<p>Read from the code, not measured against a running API.</p>
+</footer>
+</main>
+<script>
+// Rule function: pure, no DOM. Mirrors the querysets and views named in LOC.
+const STATUSES={story:['draft','published','archived'],event:['draft','published','cancelled'],feedback:['draft','published','closed']};
+const NAME={story:'GeoStory',event:'Event',feedback:'Feedback'};
+const PATH={story:'/api/v1/stories/',event:'/api/v1/events/',feedback:'/api/v1/feedback/'};
+const LOC={
+story:{pub:'GeoStoryQuerySet.published (geostories/models.py)',scope:'GeoStoryViewSet._scope_by_visibility (geostories/views.py)'},
+event:{pub:'EventQuerySet.published_public (events/models.py)',scope:'EventViewSet._apply_visibility_scope (events/views.py)'},
+feedback:{pub:'GeoFeedbackQuerySet.published_public (feedback/models.py)',scope:'GeoFeedbackViewSet.get_queryset (feedback/views.py)'}};
+const SCOPE={anon:'public',user:'public',other:'public',member:'org',exempt:'all'};
+const SCOPE_TXT={public:'public rules only',org:'public rules or own organization',all:'no filter'};
+function evaluate(s){
+  const T=s.type,ev=T==='event',hasVis=T!=='story',scope=SCOPE[s.caller],L=LOC[T];
+  const g={campvis:s.cv==='public'?'pass':'block',status:s.st==='published'?'pass':'block',ownvis:hasVis?(s.iv==='public'?'pass':'block'):'na'};
+  const why={campvis:'the campaign is private, which hides everything in it',status:'item status is '+s.st+', not published',ownvis:'the item\'s own visibility is private'};
+  const failing=['campvis','status','ownvis'].filter(k=>g[k]==='block');
+  const publicPass=!failing.length;
+  const gate=Object.assign({},g);
+  if(!publicPass&&scope!=='public')failing.forEach(k=>{gate[k]='bypass'});
+  const listGate=ev&&s.req==='list'?(s.st==='published'?'pass':'block'):'na';
+  const base=publicPass||scope!=='public';
+  const returned=base&&listGate!=='block';
+  let reason='';
+  if(!base)reason=why[failing[0]];
+  else if(listGate==='block')reason='the event list keeps status=published unless ?status= is given';
+  // Storage alias: core.media_lifecycle.desired_alias_for_asset
+  let alias,hit;
+  const entPub=T==='feedback'?(s.st==='published'&&s.iv==='public'):s.st==='published';
+  if(s.cs==='archived'){alias='media_archive';hit='A1'}
+  else if(T==='story'&&s.st==='archived'){alias='media_archive';hit='A2'}
+  else if(s.cv==='public'&&entPub){alias='media_public';hit='A3'}
+  else{alias='default';hit='A4'}
+  return{gate,publicPass,scope,listGate,returned,reason,failing,alias,hit};
+}
+function selfTest(){
+  const B={cv:'public',cs:'active',type:'story',st:'published',iv:'public',caller:'anon',req:'detail'};
+  const t=(o,ret,alias)=>{const r=evaluate(Object.assign({},B,o));if(r.returned!==ret||(alias&&r.alias!==alias))throw new Error('selfTest '+JSON.stringify(o)+' got '+r.returned+' '+r.alias)};
+  t({},true,'media_public');
+  t({cv:'private'},false,'default');
+  t({cv:'private',caller:'member'},true,'default');
+  t({cs:'archived'},true,'media_archive');
+  t({st:'draft'},false,'default');
+  t({st:'draft',caller:'member'},true);
+  t({st:'draft',caller:'other'},false);
+  t({st:'draft',caller:'user'},false);
+  t({st:'archived',caller:'exempt'},true,'media_archive');
+  t({st:'archived'},false,'media_archive');
+  t({iv:'private'},true,'media_public');
+  t({type:'event',iv:'private'},false,'media_public');
+  t({type:'event',iv:'private',caller:'member'},true);
+  t({type:'event',st:'draft',caller:'member',req:'list'},false);
+  t({type:'event',st:'draft',caller:'member',req:'detail'},true);
+  t({type:'event',st:'cancelled',caller:'exempt',req:'list'},false);
+  t({type:'feedback',iv:'private'},false,'default');
+  t({type:'feedback',iv:'private',caller:'exempt'},true,'default');
+  t({type:'feedback',st:'closed'},false,'default');
+  t({type:'event',cs:'archived',iv:'private'},false,'media_archive');
+  return true;
+}
+if(typeof document==='undefined'){module.exports={evaluate,selfTest}}
+else{
+selfTest();
+const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg';
+const PRESETS=[
+['Published story, private campaign',{cv:'private',cs:'active',type:'story',st:'published',iv:'public',caller:'anon',req:'detail'}],
+['Private event, public campaign',{cv:'public',cs:'active',type:'event',st:'published',iv:'private',caller:'anon',req:'detail'}],
+['Archived campaign',{cv:'public',cs:'archived',type:'story',st:'published',iv:'public',caller:'anon',req:'detail'}],
+['Draft seen by organization member',{cv:'public',cs:'active',type:'story',st:'draft',iv:'public',caller:'member',req:'detail'}],
+['Same draft, other organization',{cv:'public',cs:'active',type:'story',st:'draft',iv:'public',caller:'other',req:'detail'}],
+['Draft event in the list',{cv:'public',cs:'active',type:'event',st:'draft',iv:'public',caller:'member',req:'list'}],
+['Private feedback, superuser',{cv:'public',cs:'active',type:'feedback',st:'published',iv:'private',caller:'exempt',req:'detail'}]];
+const IDS={cv:'cv',cs:'cs',type:'ty',st:'st',iv:'iv',caller:'ca',req:'rq'};
+function get(){const s={};for(const k in IDS)s[k]=$(IDS[k]).value;return s}
+function set(s){$('ty').value=s.type;fillStatus();for(const k in IDS)$(IDS[k]).value=s[k];render()}
+function fillStatus(){const sel=$('st'),keep=sel.value,T=$('ty').value;sel.textContent='';STATUSES[T].forEach(v=>{const o=document.createElement('option');o.value=o.textContent=v;sel.appendChild(o)});if(STATUSES[T].includes(keep))sel.value=keep}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+const COL={pass:'c-teal',block:'c-coral',bypass:'c-purple',na:''},WORD={pass:'PASS',block:'BLOCK',bypass:'BYPASS',na:'n/a'};
+function gateSvg(x,y,label,state,detail){
+  const g=document.createElementNS(NS,'g');g.setAttribute('class','g '+COL[state]);
+  const r=document.createElementNS(NS,'rect');[['x',x],['y',y],['width',186],['height',50],['rx',6],['stroke-width',.5]].forEach(a=>r.setAttribute(a[0],a[1]));
+  const t1=document.createElementNS(NS,'text');t1.setAttribute('class','th gt');t1.setAttribute('x',x+10);t1.setAttribute('y',y+20);t1.textContent=label;
+  const t2=document.createElementNS(NS,'text');t2.setAttribute('class','ts');t2.setAttribute('x',x+10);t2.setAttribute('y',y+38);t2.textContent=WORD[state]+(detail?': '+detail:'');
+  g.append(r,t1,t2);return g}
+const ROWC={pass:'#1D9E75',block:'#D85A30',bypass:'#7F77DD',na:'#888780',hit:'#1D9E75',skip:'#888780'};
+function row(state,word,title,code,note){
+  const r=el('div','row'),a=el('div'),d=el('span','dot');d.style.background=ROWC[state];
+  a.append(d,document.createTextNode(word+': '+title));
+  const c=el('div');c.append(el('code',null,code),el('div','note',note));r.append(a,c);return r}
+function render(){
+  const s=get(),T=s.type,r=evaluate(s),L=LOC[T],ev=T==='event',fb=T==='feedback';
+  $('ivl').hidden=T==='story';
+  $('hint').textContent=T==='story'?'A GeoStory has no visibility field; only its status and the campaign count.':ev?'An event\'s own visibility is read-only in the API; only the Django admin changes it, but it still filters.':'Feedback visibility is a normal writable field.';
+  $('itl').textContent=NAME[T];
+  const G=$('gates');G.textContent='';
+  const p=PATH[T],V={campvis:s.cv,status:s.st,ownvis:s.iv};
+  G.append(
+   gateSvg(20,46,'visibility = public',r.gate.campvis,s.cv),
+   gateSvg(20,104,'status (no gate)','na',s.cs),
+   gateSvg(250,46,'status = published',r.gate.status,s.st),
+   gateSvg(250,104,'own visibility = public',r.gate.ownvis,T==='story'?'no such field':s.iv),
+   gateSvg(250,162,'list default filter',r.listGate,r.listGate==='na'?'not applied':'status=published'),
+   gateSvg(482,46,'public rules met',r.publicPass?'pass':'block',r.publicPass?'all pass':'not all'),
+   gateSvg(482,104,'caller access',r.scope==='public'||r.publicPass?'na':'bypass',SCOPE_TXT[r.scope]),
+   gateSvg(482,162,'item returned',r.returned?'pass':'block',r.returned?'yes':'no'));
+  const v=$('verdict');v.className=r.returned?'ok':'no';v.textContent='';
+  const list=s.req==='list',path='GET '+p+(list?'':'{id}/');
+  v.append(el('div','v',r.returned?'Returned by '+path:'Not returned: '+r.reason));
+  v.append(el('div','m',r.returned?(r.publicPass?'Every public rule passes.':'A public rule fails, but the caller\'s access skips it: '+r.failing.map(k=>({campvis:'campaign visibility',status:'status',ownvis:'own visibility'}[k])).join(', ')+'.'):(list?'The item is absent from the list.':'The detail request answers 404, not 403.')));
+  const al=r.alias,mt=el('div','m');mt.append('Its media sits in alias ',el('code',null,al),al==='default'?' (private).':al==='media_public'?' (public).':' (archive).');
+  v.append(mt);
+  if(ev)v.append(el('div','m','Response field effective_visibility shows the campaign\'s visibility ('+s.cv+'); it is display only.'));
+  // table
+  const lg=$('log');lg.textContent='';
+  const rules=[
+   ['campvis','Campaign visibility is public','Campaign.visibility',L.pub+': campaign__visibility="public"','A private campaign hides everything in it. Campaign status is not read here.'],
+   ['status','Item status is published','published',L.pub+': status=PUBLISHED',T==='story'?'Draft and archived stories are hidden.':ev?'Draft and cancelled events are hidden.':'Draft and closed feedback is hidden.'],
+   ['ownvis',T==='story'?'Own visibility (none)':'Own visibility is public','public',T==='story'?'no field on GeoStory':L.pub+': visibility=PUBLIC',T==='story'?'Not a rule for stories.':ev?'Read-only in the API. Event.effective_visibility is campaign.visibility, display only.':'Writable by editors of the campaign.']];
+  lg.append(el('div','sec','API: '+NAME[T]));
+  rules.forEach(x=>lg.append(row(r.gate[x[0]]==='na'?'na':r.gate[x[0]],WORD[r.gate[x[0]]],x[1],x[3],x[4])));
+  lg.append(row(r.scope==='public'||r.publicPass?'na':'bypass',r.scope==='public'?'public only':r.scope==='org'?'own org':'exempt','Caller scope',L.scope+' with get_request_org_context (organizations/permissions.py)','Anonymous, signed in without organization role, and members of another organization see public rules only. Own organization: public rules or own campaign. DJANGO_SUPERADMIN: unfiltered.'));
+  if(ev)lg.append(row(r.listGate,WORD[r.listGate],'List keeps one status','apply_event_filters (events/filters.py): status=published','Applies to the list only, for every caller; detail requests skip it. ?status= changes it.'));
+  lg.append(row('na','no effect','Campaign status','no queryset reads it','Archived does not hide content. It only changes the media alias.'));
+  lg.append(el('div','sec','Media storage alias (first match wins)'));
+  const A=[['A1','Campaign status is archived','media_archive','desired_alias_for_asset (core/media_lifecycle.py)','Whole campaign archived.'],
+   ['A2','Story status is archived','media_archive','desired_alias_for_asset; GeoStory.desired_hero_image_storage_alias',T==='story'?'Stories only; events and feedback have no archived status.':'GeoStory only; not applicable here.'],
+   ['A3','Campaign public and item published'+(fb?' and public':''),'media_public','desired_alias_for_asset',ev?'Only status counts; the event\'s own visibility is not checked here.':fb?'Feedback must be published and public.':'Story must be published.'],
+   ['A4','Otherwise','default','desired_alias_for_asset','Private.']];
+  let reached=true;
+  A.forEach(x=>{const m=r.hit===x[0],skip=!reached;if(m)reached=false;
+   lg.append(row(m?'hit':'skip',m?'match':skip?'not reached':'no match',x[1]+' = '+x[2],x[3],x[4]))});
+  document.querySelectorAll('#presets button').forEach((b,i)=>b.setAttribute('aria-pressed',JSON.stringify(PRESETS[i][1])===JSON.stringify(s)))}
+PRESETS.forEach(pr=>{const b=el('button',null,pr[0]);b.type='button';b.setAttribute('aria-pressed','false');b.onclick=()=>set(pr[1]);$('presets').appendChild(b)});
+$('ty').onchange=()=>{fillStatus();render()};
+['cv','cs','st','iv','ca','rq'].forEach(id=>{$(id).onchange=render});
+set(PRESETS[0][1]);
+}
+</script>
+</body>
+</html>

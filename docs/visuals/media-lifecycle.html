@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Media lifecycle</title>
+<style>
+:root{
+  --bg:#ffffff;--surface:#f6f7f8;--border:#d9dde2;--border-strong:#aab1b9;--text:#1c2024;--text-secondary:#5f6b76;--accent:#0f766e;
+  --teal-fill:#e1f5ee;--teal-line:#0f6e56;--teal-th:#085041;
+  --purple-fill:#eeedfe;--purple-line:#534ab7;--purple-th:#3c3489;
+  --coral-fill:#faece7;--coral-line:#993c1d;--coral-th:#712b13;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#14171a;--surface:#1d2226;--border:#343b42;--border-strong:#56606a;--text:#e8ebee;--text-secondary:#9aa5b1;--accent:#2dd4bf;
+  --teal-fill:#04342c;--teal-line:#5dcaa5;--teal-th:#9fe1cb;
+  --purple-fill:#26215c;--purple-line:#afa9ec;--purple-th:#cecbf6;
+  --coral-fill:#4a1b0c;--coral-line:#f0997b;--coral-th:#f5c4b3;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 32px}
+h1{font-size:24px;line-height:1.25;margin:0 0 6px}
+.lead{margin:0 0 12px;color:var(--text-secondary)}
+details{margin:0 0 14px;font-size:14px;color:var(--text-secondary)}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+details ul{margin:6px 0 0;padding-left:20px}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+button{font:inherit;font-size:14px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.speed{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary);margin-left:auto}
+.speed input{width:110px;accent-color:var(--accent)}
+#spo{min-width:32px}
+.state{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 16px;margin:0 0 10px;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;font-size:13px}
+.state div{min-width:0}
+.state dt{color:var(--text-secondary);font-size:12px}
+.state dd{margin:0;overflow-wrap:anywhere}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin:0 0 6px}
+.legend svg{vertical-align:-1px}
+.diagram{overflow-x:auto}
+.diagram svg{display:block;width:100%;min-width:560px;height:auto}
+.box{fill:var(--surface);stroke:var(--border-strong);stroke-width:.5}
+.th{font-size:14px;font-weight:500;fill:var(--text)}
+.ts{font-size:12px;fill:var(--text-secondary)}
+.c-teal rect{fill:var(--teal-fill);stroke:var(--teal-line)}.c-teal .th{fill:var(--teal-th)}.c-teal .ts{fill:var(--teal-line)}
+.c-purple rect{fill:var(--purple-fill);stroke:var(--purple-line)}.c-purple .th{fill:var(--purple-th)}.c-purple .ts{fill:var(--purple-line)}
+.c-coral rect{fill:var(--coral-fill);stroke:var(--coral-line)}.c-coral .th{fill:var(--coral-th)}.c-coral .ts{fill:var(--coral-line)}
+.file rect{fill:var(--bg);stroke:var(--text);stroke-width:1.5}
+.file text{font-size:11px;font-weight:600;fill:var(--text)}
+.file.copy rect{stroke-dasharray:3 2;stroke:var(--accent)}
+.file.copy text{fill:var(--accent)}
+#log{min-height:300px;margin-top:8px}
+.row{display:grid;grid-template-columns:190px minmax(0,1fr);gap:10px;font-size:13px;padding:6px 0;border-bottom:.5px solid var(--border)}
+.row .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:#1D9E75}
+.row code{font-size:12px;overflow-wrap:anywhere}
+.row .note{color:var(--text-secondary);font-size:12px}
+footer{margin-top:16px;font-size:12px;color:var(--text-secondary)}
+footer p{margin:0 0 4px}
+@media (max-width:520px){.row{grid-template-columns:minmax(0,1fr);gap:2px}.speed{margin-left:0}}
+</style>
+</head>
+<body>
+<main>
+<h1>Media lifecycle</h1>
+<p class="lead">How an image uploaded in the rich content editor is stored, linked to a campaign, moved between the private, public and archive storage aliases as content changes state, and handed to a visitor as a presigned URL, with the call or command behind each step.</p>
+<details open><summary>How to read this</summary>
+<ul>
+<li>Press a scenario button. They are meant to be run in order, and buttons that make no sense in the current state are disabled. The state panel shows the <code>MediaAsset</code> row.</li>
+<li>The log under the diagram names the call or function behind every movement. "No HTTP" means it happens inside TOSCA.</li>
+<li>The diagram shows S3 mode, where each storage alias is a bucket. A move first writes a dashed copy in the target compartment; only after the row is updated is the source deleted.</li>
+<li>Deleting a <code>MediaAsset</code> row or a campaign does not delete the object, and no job cleans such objects up.</li>
+<li>Timings are compressed; the speed slider and Pause change the pace.</li>
+</ul></details>
+<h2 class="sr-only">Animated flow of one uploaded image between an editor, a web app visitor, the TOSCA backend (upload endpoint, content save, media lifecycle service, content rendering, MediaAsset record) and object storage with the compartments default, media_public and media_archive, with a log naming the call behind each movement.</h2>
+<div class="controls">
+<button type="button" id="b1">1 Upload image</button>
+<button type="button" id="b2">2 Save story</button>
+<button type="button" id="b3">3 Publish</button>
+<button type="button" id="b4">4 Unpublish</button>
+<button type="button" id="b5">5 Archive campaign</button>
+<button type="button" id="b6">6 Visitor loads page</button>
+<button type="button" id="b0">Reset</button>
+<button type="button" id="pp" aria-pressed="false">Pause</button>
+<label class="speed">Speed
+<input type="range" id="sp" min="0.4" max="2" step="0.1" value="1" oninput="SP=+this.value;spo.textContent=SP.toFixed(1)+'x'">
+<span id="spo">1.0x</span></label>
+</div>
+<dl class="state" aria-live="polite">
+<div><dt>storage_alias</dt><dd id="s-alias">no file yet</dd></div>
+<div><dt>campaign</dt><dd id="s-camp">none</dd></div>
+<div><dt>owner_org</dt><dd id="s-org">none</dd></div>
+<div><dt>GeoStory</dt><dd id="s-story">not saved</dd></div>
+</dl>
+<div class="legend">
+<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="#1D9E75"/></svg> Request or call</span>
+<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="none" stroke="#1D9E75" stroke-width="1.5"/></svg> Answer or URL</span>
+<span><svg width="14" height="12" aria-hidden="true"><rect x="1" y="2" width="12" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg> The image file</span>
+<span><svg width="14" height="12" aria-hidden="true"><rect x="1" y="2" width="12" height="8" rx="2" fill="none" stroke="#1D9E75" stroke-width="1.5" stroke-dasharray="3 2"/></svg> Copy during a move</span>
+</div>
+<div class="diagram">
+<svg viewBox="0 0 680 360" role="img">
+<title>Media lifecycle of an uploaded image</title>
+<desc>An editor uploads an image to the upload endpoint, which stores it in the default compartment of object storage and creates a MediaAsset record. Saving content links the asset to a campaign; the media lifecycle service moves the object between the compartments default, media_public and media_archive and updates the record. Content rendering reads the record and produces a presigned URL that the visitor fetches from object storage.</desc>
+<rect x="156" y="10" width="312" height="322" rx="8" fill="none" stroke="var(--border-strong)" stroke-width="0.5" stroke-dasharray="4 4"/>
+<text class="ts" x="170" y="28">TOSCA backend</text>
+<rect x="490" y="10" width="186" height="322" rx="8" fill="none" stroke="var(--border-strong)" stroke-width="0.5" stroke-dasharray="4 4"/>
+<text class="ts" x="500" y="28">Object storage</text>
+<g fill="none" stroke="var(--border-strong)" stroke-width="1">
+<path d="M144 68H170"/><path d="M306 68H322"/><path d="M314 68V288H306"/><path d="M390 96V150"/>
+<path d="M306 178H322"/><path d="M76 96V178H170"/><path d="M144 288H170"/>
+<path d="M238 96V123H480"/><path d="M458 178H480"/><path d="M480 104V345"/>
+<path d="M480 104H500"/><path d="M480 204H500"/><path d="M480 304H500"/>
+<path d="M76 316V345H480"/>
+</g>
+<rect class="box" x="8" y="40" width="136" height="56" rx="8"/>
+<text class="th" x="76" y="59" text-anchor="middle" dominant-baseline="central">Editor</text>
+<text class="ts" x="76" y="78" text-anchor="middle" dominant-baseline="central">Django admin</text>
+<rect class="box" x="8" y="260" width="136" height="56" rx="8"/>
+<text class="th" x="76" y="279" text-anchor="middle" dominant-baseline="central">Visitor</text>
+<text class="ts" x="76" y="298" text-anchor="middle" dominant-baseline="central">Web app</text>
+<rect class="box" x="170" y="40" width="136" height="56" rx="8"/>
+<text class="th" x="238" y="59" text-anchor="middle" dominant-baseline="central">Upload endpoint</text>
+<text class="ts" x="238" y="78" text-anchor="middle" dominant-baseline="central">content/editorjs</text>
+<rect class="box" x="322" y="40" width="136" height="56" rx="8"/>
+<text class="th" x="390" y="59" text-anchor="middle" dominant-baseline="central">MediaAsset</text>
+<text class="ts" x="390" y="78" text-anchor="middle" dominant-baseline="central">Database row</text>
+<rect class="box" x="170" y="150" width="136" height="56" rx="8"/>
+<text class="th" x="238" y="169" text-anchor="middle" dominant-baseline="central">Content save</text>
+<text class="ts" x="238" y="188" text-anchor="middle" dominant-baseline="central">GeoStory, Campaign</text>
+<rect class="box" x="322" y="150" width="136" height="56" rx="8"/>
+<text class="th" x="390" y="169" text-anchor="middle" dominant-baseline="central">Media lifecycle</text>
+<text class="ts" x="390" y="188" text-anchor="middle" dominant-baseline="central">Service, moves files</text>
+<rect class="box" x="170" y="260" width="136" height="56" rx="8"/>
+<text class="th" x="238" y="279" text-anchor="middle" dominant-baseline="central">Content rendering</text>
+<text class="ts" x="238" y="298" text-anchor="middle" dominant-baseline="central">Fresh URLs</text>
+<g class="c-coral"><rect x="500" y="40" width="164" height="80" rx="8" stroke-width="0.5"/>
+<text class="th" x="582" y="59" text-anchor="middle" dominant-baseline="central">default</text>
+<text class="ts" x="582" y="77" text-anchor="middle" dominant-baseline="central">Private</text></g>
+<g class="c-teal"><rect x="500" y="140" width="164" height="80" rx="8" stroke-width="0.5"/>
+<text class="th" x="582" y="159" text-anchor="middle" dominant-baseline="central">media_public</text>
+<text class="ts" x="582" y="177" text-anchor="middle" dominant-baseline="central">Published, public campaign</text></g>
+<g class="c-purple"><rect x="500" y="240" width="164" height="80" rx="8" stroke-width="0.5"/>
+<text class="th" x="582" y="259" text-anchor="middle" dominant-baseline="central">media_archive</text>
+<text class="ts" x="582" y="277" text-anchor="middle" dominant-baseline="central">Archived</text></g>
+<g id="dots"></g>
+</svg>
+</div>
+<div id="log" role="log" aria-live="off"></div>
+<footer>
+<p>Depicts S3 mode with all three buckets (<code>DJANGO_STORAGE_BACKEND=s3</code>, <code>S3_ARCHIVE_BUCKET_NAME</code> set). In local mode all aliases are folders under <code>MEDIA_ROOT</code> and URLs are plain paths.</p>
+<p>Simplified: one image, one GeoStory and its campaign. Hero images, events, feedback, failed moves and rate limits are left out. The object bytes pass through the backend during a move, and the presigned URL is computed in TOSCA without contacting the bucket. For a moment during a move the object exists in both compartments; the diagram marks that copy as dashed.</p>
+</footer>
+</main>
+<script>
+const NS='http://www.w3.org/2000/svg',G=document.getElementById('dots');
+// Users who prefer reduced motion start paused and press Play.
+let PAUSED=matchMedia('(prefers-reduced-motion: reduce)').matches,SP=1,BUSY=false;
+const spo=document.getElementById('spo'),pp=document.getElementById('pp'),log=document.getElementById('log');
+function paintPause(){pp.textContent=PAUSED?'Play':'Pause';pp.setAttribute('aria-pressed',PAUSED)}
+pp.onclick=()=>{PAUSED=!PAUSED;paintPause()};paintPause();
+const $=id=>document.getElementById(id);
+const C='#1D9E75',AL={default:104,media_public:204,media_archive:304},X=582;
+const E=[76,68],U=[238,68],MA=[390,68],SV=[238,178],LC=[390,178],RN=[238,288],V=[76,288];
+const st={exists:false,alias:null,linked:false,story:null,vis:'private',cs:'active'};
+function paint(){
+$('s-alias').textContent=st.exists?st.alias:'no file yet';
+$('s-camp').textContent=st.linked?'linked ('+st.vis+', '+st.cs+')':'none';
+$('s-org').textContent=st.linked?'campaign organization':'none';
+$('s-story').textContent=st.story||'not saved';
+const ok={b1:!st.exists,b2:st.exists&&!st.linked,b3:st.linked&&st.cs!=='archived'&&st.alias==='default',b4:st.alias==='media_public',b5:st.linked&&st.cs!=='archived',b6:st.alias==='media_public',b0:st.exists};
+for(const k in ok)$(k).disabled=BUSY||!ok[k]}
+function say(route,call,note){
+const row=document.createElement('div');row.className='row';
+const a=document.createElement('div');
+const b=document.createElement('span');b.className='dot';
+a.appendChild(b);a.appendChild(document.createTextNode(route));
+const c=document.createElement('div');const code=document.createElement('code');code.textContent=call;
+const n=document.createElement('div');n.className='note';n.textContent=note;
+c.appendChild(code);c.appendChild(n);row.appendChild(a);row.appendChild(c);
+log.insertBefore(row,log.firstChild);while(log.children.length>9)log.lastChild.remove()}
+function put(el,p){if(el.tagName==='circle'){el.setAttribute('cx',p[0]);el.setAttribute('cy',p[1])}else el.setAttribute('transform','translate('+p[0]+' '+p[1]+')')}
+function dot(r,at){const e=document.createElementNS(NS,'circle');e.setAttribute('r',r);if(r>4){e.setAttribute('fill',C)}else{e.setAttribute('fill','none');e.setAttribute('stroke',C);e.setAttribute('stroke-width','1.5')}put(e,at||[-20,-20]);G.appendChild(e);return e}
+function img(copy,at){const g=document.createElementNS(NS,'g');g.setAttribute('class','file'+(copy?' copy':''));
+const r=document.createElementNS(NS,'rect');r.setAttribute('x',-15);r.setAttribute('y',-11);r.setAttribute('width',30);r.setAttribute('height',22);r.setAttribute('rx',4);
+const t=document.createElementNS(NS,'text');t.setAttribute('text-anchor','middle');t.setAttribute('dominant-baseline','central');t.textContent='img';
+g.appendChild(r);g.appendChild(t);put(g,at);G.appendChild(g);return g}
+function seg(el,a,b){return new Promise(r=>{const d=Math.hypot(b[0]-a[0],b[1]-a[1]);let k=0,last=performance.now();(function f(t){if(!PAUSED)k=Math.min(1,k+Math.max(0,t-last)*0.09*SP/Math.max(d,1));last=t;put(el,[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]);k<1?requestAnimationFrame(f):r()})(last)})}
+async function mv(el,p){for(let i=1;i<p.length;i++)await seg(el,p[i-1],p[i])}
+const wait=ms=>new Promise(r=>{let k=0,last=performance.now();(function f(t){if(!PAUSED)k+=(t-last)*SP;last=t;k>=ms?r():requestAnimationFrame(f)})(last)});
+// Route helpers. Stores are reached over the trunk at x=480.
+const toAlias=(from,a)=>[from,[480,from===LC?178:123],[480,AL[a]],[X,AL[a]]];
+const fromAlias=(a)=>[[X,AL[a]],[480,AL[a]],[480,178],LC];
+let F=null;
+function placeFile(a){F.remove();F=img(false,[X,AL[a]])}
+async function ping(path,r){const d=dot(r||4);await mv(d,path);d.remove()}
+async function ask(path,r){const d=dot(r||6);await mv(d,path);d.remove()}
+async function round(path){const d=dot(4);await mv(d,path);await mv(d,path.slice().reverse());d.remove()}
+
+// Moves the object, in the order of MediaLifecycleService.move_one.
+async function move(target){
+const old=st.alias;
+if(old===target){say('lifecycle service','move_one(asset, "'+target+'")','Asset already lives in '+target+'. Action no-change: no storage call, no row update');await wait(700);return}
+say('lifecycle service to object storage','source_storage.exists(path); source_storage.size(path)','Checks the object is in '+old+' and reads its size. A destination copy with a different size would abort the move');
+await round([LC,[480,178],[480,AL[old]],[X-60,AL[old]]]);
+say('object storage to lifecycle service','source_storage.open(path, "rb").read()','The bytes are read into memory of the backend');
+const cp=img(true,[X,AL[old]]);
+await mv(cp,fromAlias(old));
+say('lifecycle service to object storage','dest_storage.save(path, ContentFile(data))','Same key in the target alias; only the alias changes. Then dest_storage.size(path) must equal the source size, else the move fails and the source stays');
+await mv(cp,toAlias(LC,target));
+say('lifecycle service to MediaAsset','asset.save(update_fields=["storage_alias"])','No HTTP. Inside transaction.atomic(), after the copy is verified');
+await ping([LC,[390,68]]);
+st.alias=target;paint();
+say('lifecycle service to object storage','source_storage.delete(path)','Last step. A failure earlier leaves the object reachable in the old alias and is logged');
+await ping([LC,[480,178],[480,AL[old]],[X,AL[old]]]);
+placeFile(target);cp.remove()}
+
+async function b1(){
+F=img(false,E);st.exists=true;paint();
+say('editor to upload endpoint','POST /api/v1/content/editorjs/upload-by-file/','Multipart file. EditorJSImageUploadByFileView needs a logged-in user and is rate limited (THROTTLE_EDITORJS_UPLOAD). The old path geocontext/editorjs/upload-by-file/ answers too');
+await mv(F,[E,U]);
+say('upload endpoint','validate_inline_image(file_obj)','No HTTP. JPEG, PNG or WebP read from the file header, at most 8 MB, size bounds. The bytes are stored unchanged');
+await wait(700);
+say('upload endpoint to object storage','storages["default"].save("geocontext/editorjs/<uuid>/<random>.<ext>", file_obj)','Every new upload starts in alias default (private): no campaign owns it yet');
+await mv(F,[U,[238,123],[480,123],[480,AL.default],[X,AL.default]]);
+placeFile('default');
+say('upload endpoint to MediaAsset','MediaAsset.objects.create(storage_alias="default", uploader=request.user, ...)','No HTTP. campaign and owner_org stay empty. If this write fails, storage.delete(storage_path) removes the object again');
+await ping([U,MA]);
+st.alias='default';paint();
+say('upload endpoint to editor','response {"success": 1, "file": {"url": ...}}','URL from storages["default"].url(path): in S3 mode presigned, valid 3600 s (querystring_expire). The editor embeds it in the image block');
+await ping([U,E],4)}
+
+async function b2(){
+st.story='draft';paint();
+say('editor to content save','GeoStory save (admin form or API)','Content JSON holds the image block with the URL returned by the upload');
+await ask([E,[76,178],SV]);
+say('content save','core.editorjs._normalize_image(data, idx)','No HTTP. The file must exist; the saved JSON keeps a bucket-independent path under the media URL (_canonical_media_url), not the signed URL');
+await wait(700);
+say('content save to lifecycle','post_save > _claim_story_content_assets > transaction.on_commit(reconcile)','No HTTP. Only if the content changed. The same signals exist for Event, EventSeries and GeoFeedback');
+await ask([SV,LC]);
+say('lifecycle to MediaAsset','claim_assets_referenced_by_content(content=..., campaign=...)','No HTTP, after the commit. Unowned rows whose storage_path ends an embedded URL get campaign and owner_org = campaign.organization (bulk_update)');
+await ask([LC,MA]);
+st.linked=true;paint();
+say('lifecycle service','desired_alias_for_asset(asset) > move_one(asset, "default")','No HTTP. Story is draft and the campaign is private, so the target is default: action no-change, nothing moves');
+await wait(900)}
+
+async function b3(){
+if(st.vis!=='public'){
+say('editor to content save','Campaign.save() with visibility="public"','The campaign becomes public. Status is active');
+await ask([E,[76,178],SV]);
+say('content save to lifecycle','post_save > _sync_campaign_media_lifecycle > sync_campaign_assets(campaign)','Runs because (status, visibility) changed (see pre_save _capture_campaign_prior_state)');
+await ask([SV,LC]);st.vis='public';paint();
+say('lifecycle service','desired_alias_for_asset(asset)','No HTTP. The campaign is public but the story is still draft, so the target stays default: no-change');
+await wait(900)}
+say('editor to content save','GeoStory save with status="published"','Publishing the story');
+await ask([E,[76,178],SV]);st.story='published';paint();
+say('content save to lifecycle','post_save > _sync_geostory_media_lifecycle > sync_story_assets(story)','Runs because the status changed. Moves only assets that media_paths.resolve_entity maps to this story');
+await ask([SV,LC]);
+say('lifecycle service','desired_alias_for_asset(asset)','No HTTP. Campaign not archived, story not archived, campaign visibility public and story published, so the target is media_public');
+await wait(700);
+await move('media_public')}
+
+async function b4(){
+say('editor to content save','GeoStory save with status="draft"','Unpublishing. Making the campaign private takes the same road through _sync_campaign_media_lifecycle');
+await ask([E,[76,178],SV]);st.story='draft';paint();
+say('content save to lifecycle','post_save > _sync_geostory_media_lifecycle > sync_story_assets(story)','Runs because the status changed');
+await ask([SV,LC]);
+say('lifecycle service','desired_alias_for_asset(asset)','No HTTP. Story is not published, so the target is default, whatever the campaign visibility');
+await wait(700);
+await move('default')}
+
+async function b5(){
+say('editor to content save','Campaign.save() with status="archived"','Archiving the campaign');
+await ask([E,[76,178],SV]);st.cs='archived';paint();
+say('content save to lifecycle','post_save > _sync_campaign_media_lifecycle > sync_campaign_assets(campaign)','Runs because (status, visibility) changed. Story hero images are handled first (move_hero_image), then campaign.media_assets');
+await ask([SV,LC]);
+say('lifecycle service','desired_alias_for_asset(asset)','No HTTP. campaign.status is ARCHIVED, which wins over every other rule: target media_archive. Without S3_ARCHIVE_BUCKET_NAME the alias does not exist, the move is logged as failed and the source stays');
+await wait(700);
+await move('media_archive')}
+
+async function b6(){
+say('visitor to content rendering','GET /api/v1/stories/{id}/','Anonymous visitors get published stories of public campaigns only (GeoStoryViewSet.get_queryset)');
+await ask([V,RN]);
+say('content rendering to MediaAsset','render_content_media_urls(content, request)','No HTTP. Reads MediaAsset.storage_alias for each image block\'s storage_path. The row is authoritative, not the URL stored in the JSON');
+await round([RN,[314,288],[314,68],MA]);
+say('content rendering','storages["'+st.alias+'"].url(storage_path)','No HTTP, nothing is sent to the bucket. S3 mode: presigned URL (querystring_auth=True) valid 3600 s (querystring_expire). Each render signs a new one');
+await wait(800);
+say('content rendering to visitor','GeoStory JSON, image block "url" replaced','The stored path is swapped for the fresh presigned URL, made absolute with request.build_absolute_uri');
+await ping([RN,V],4);
+say('visitor to object storage','GET <presigned URL> (bucket of '+st.alias+')','Direct to the bucket, not through TOSCA. After 3600 s the signature expires; loading the page again produces a new URL');
+await ask([V,[76,345],[480,345],[480,AL[st.alias]],[X,AL[st.alias]]]);
+const d=dot(6);await mv(d,[[X,AL[st.alias]],[480,AL[st.alias]],[480,345],[76,345],V]);d.remove()}
+
+function run(f){return()=>{if(BUSY)return;BUSY=true;paint();f().finally(()=>{BUSY=false;paint()})}}
+$('b1').onclick=run(b1);$('b2').onclick=run(b2);$('b3').onclick=run(b3);$('b4').onclick=run(b4);$('b5').onclick=run(b5);$('b6').onclick=run(b6);
+$('b0').onclick=()=>{if(BUSY)return;if(F)F.remove();F=null;Object.assign(st,{exists:false,alias:null,linked:false,story:null,vis:'private',cs:'active'});log.textContent='';paint()};
+paint();
+</script>
+</body>
+</html>

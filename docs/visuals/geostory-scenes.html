@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeoStory scenes</title>
+<style>
+:root{
+  --bg:#ffffff;--surface:#f6f7f8;--border:#d9dde2;--border-strong:#aab1b9;--text:#1c2024;--text-secondary:#5f6b76;--accent:#0f766e;
+  --teal-fill:#e1f5ee;--teal-line:#0f6e56;--teal-th:#085041;
+  --purple-fill:#eeedfe;--purple-line:#534ab7;--purple-th:#3c3489;
+  --coral-fill:#faece7;--coral-line:#993c1d;--coral-th:#712b13;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#14171a;--surface:#1d2226;--border:#343b42;--border-strong:#56606a;--text:#e8ebee;--text-secondary:#9aa5b1;--accent:#2dd4bf;
+  --teal-fill:#04342c;--teal-line:#5dcaa5;--teal-th:#9fe1cb;
+  --purple-fill:#26215c;--purple-line:#afa9ec;--purple-th:#cecbf6;
+  --coral-fill:#4a1b0c;--coral-line:#f0997b;--coral-th:#f5c4b3;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 32px}
+h1{font-size:24px;line-height:1.25;margin:0 0 6px}
+h3{font-size:13px;margin:0 0 6px;color:var(--text-secondary);font-weight:600}
+.lead{margin:0 0 12px;color:var(--text-secondary)}
+details{margin:0 0 14px;font-size:14px;color:var(--text-secondary)}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+details ul{margin:6px 0 0;padding-left:20px}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+button{font:inherit;font-size:14px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-pressed="true"],button[aria-current="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+#pos{font-size:13px;color:var(--text-secondary);margin-left:auto}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin:0 0 8px}
+.legend svg{vertical-align:-2px}
+.diagram{overflow-x:auto}
+.diagram svg{display:block;width:100%;min-width:560px;height:auto}
+.box{fill:var(--surface);stroke:var(--border-strong);stroke-width:.5}
+.th{font-size:14px;font-weight:500;fill:var(--text)}
+.ts{font-size:12px;fill:var(--text-secondary)}
+.c-teal rect{fill:var(--teal-fill);stroke:var(--teal-line)}.c-teal .th{fill:var(--teal-th)}.c-teal .ts{fill:var(--teal-line)}
+.c-purple rect{fill:var(--purple-fill);stroke:var(--purple-line)}.c-purple .th{fill:var(--purple-th)}.c-purple .ts{fill:var(--purple-line)}
+.c-coral rect{fill:var(--coral-fill);stroke:var(--coral-line)}.c-coral .th{fill:var(--coral-th)}.c-coral .ts{fill:var(--coral-line)}
+.panels{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:14px;margin:10px 0}
+@media (max-width:620px){.panels{grid-template-columns:minmax(0,1fr)}}
+.stack{display:flex;flex-direction:column;gap:6px}
+.blk{display:block;width:100%;text-align:left;padding:8px 10px;font-size:12px}
+.blk .k{font-weight:600;font-size:12px;display:block;margin-bottom:3px;color:var(--text-secondary)}
+.blk i{display:block;height:5px;border-radius:3px;background:var(--border-strong);margin:3px 0}
+.blk .img{height:34px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);position:relative}
+.blk .img::before{content:"";position:absolute;left:8px;bottom:6px;width:0;height:0;border:9px solid transparent;border-bottom:12px solid var(--border-strong);border-top:0}
+.blk.anchor{background:var(--teal-fill);border-color:var(--teal-line);color:var(--teal-th)}.blk.anchor .k{color:var(--teal-line)}
+.blk.sim{background:var(--purple-fill);border-color:var(--purple-line);color:var(--purple-th)}.blk.sim .k{color:var(--purple-line)}
+.blk.anchor[aria-current="true"],.blk.sim[aria-current="true"]{box-shadow:0 0 0 2px var(--accent)}
+.blk .bars{display:flex;align-items:flex-end;gap:3px;height:22px}.blk .bars b{flex:1;background:var(--purple-line);border-radius:2px 2px 0 0}
+.blk .head{height:8px;width:70%;background:var(--text);border-radius:3px;margin:2px 0 4px}
+.mapbox{border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden}
+.mapbox svg{display:block;width:100%;height:auto}
+#world{transition:transform 1500ms ease}
+#compass{transition:transform 1500ms ease}
+.cam{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;font-size:12px;margin:8px 0}
+.cam dt{color:var(--text-secondary)}.cam dd{margin:0}
+.layer-list{list-style:none;margin:0;padding:0;font-size:12px}
+.layer-list li{padding:4px 0;border-bottom:.5px solid var(--border)}
+.layer-list .sw{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px}
+.layer-list .note{color:var(--text-secondary)}
+.simbox{margin-top:8px;padding:8px 10px;border:1px solid var(--purple-line);background:var(--purple-fill);color:var(--purple-th);border-radius:8px;font-size:12px}
+.simbox[hidden]{display:none}
+.data{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:10px 0}
+@media (max-width:620px){.data{grid-template-columns:minmax(0,1fr)}}
+pre{margin:0;padding:8px 10px;background:var(--surface);border:1px solid var(--border);border-radius:8px;font-size:11.5px;line-height:1.4;max-height:340px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.note{color:var(--text-secondary);font-size:12px}
+#log{min-height:300px;margin-top:8px}
+.row{display:grid;grid-template-columns:190px minmax(0,1fr);gap:10px;font-size:13px;padding:6px 0;border-bottom:.5px solid var(--border)}
+.row .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px}
+.row code{font-size:12px;overflow-wrap:anywhere}
+.row .note{color:var(--text-secondary);font-size:12px}
+.rules{font-size:13px;color:var(--text-secondary);margin:8px 0 0;padding-left:20px}
+h2{font-size:18px;margin:22px 0 6px}
+footer{margin-top:16px;font-size:12px;color:var(--text-secondary)}
+footer p{margin:0 0 4px}
+@media (max-width:520px){.row{grid-template-columns:minmax(0,1fr);gap:2px}}
+@media (prefers-reduced-motion: reduce){#world,#compass{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>GeoStory scenes</h1>
+<p class="lead">How a GeoStory's rich content, scenes, layers and simulation results fit together, and which fields of the story detail response the web app gets to play them.</p>
+<details open><summary>How to read this</summary>
+<ul>
+<li>Step through the story with Previous and Next, or click a block. The scene of the nearest map scene anchor at or above the block is shown, and the first scene before any anchor.</li>
+<li>The map is a schematic, not a real map. Camera, layers and simulation come from the scene object shown under it.</li>
+<li>All values are examples from an invented story. Field names are the ones the serializers return; long nested objects are trimmed and marked.</li>
+<li>The log names the endpoint and field behind each change. One request, <code>GET /api/v1/stories/{story_uuid}/</code>, returns every scene.</li>
+</ul></details>
+<h2 class="sr-only">Interactive view of an example GeoStory: a stack of rich content blocks, a schematic map that changes with the active scene, the response fragment that drives it, a log of fields used, and a structure diagram of the models.</h2>
+<div class="controls">
+<button type="button" id="prev">Previous</button>
+<button type="button" id="next">Next</button>
+<span id="pos" aria-live="polite"></span>
+</div>
+<div class="legend">
+<span><svg width="12" height="12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="2" fill="var(--teal-fill)" stroke="var(--teal-line)"/></svg> mapScene anchor</span>
+<span><svg width="12" height="12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="2" fill="var(--purple-fill)" stroke="var(--purple-line)"/></svg> Simulation (scene or result block)</span>
+<span><svg width="12" height="12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="2" fill="var(--surface)" stroke="var(--border-strong)"/></svg> Other rich content</span>
+</div>
+<div class="panels">
+<section aria-label="Rich content blocks">
+<h3>Rich content: <code>content.blocks</code></h3>
+<div class="stack" id="blocks"></div>
+</section>
+<section aria-label="Schematic map for the active scene">
+<h3 id="maptitle">Scene</h3>
+<div class="mapbox">
+<svg viewBox="0 0 360 260" role="img" aria-label="Schematic map; shapes are not real geography">
+<title>Schematic map of the active scene</title>
+<defs><clipPath id="clip"><rect width="360" height="260"/></clipPath></defs>
+<g clip-path="url(#clip)">
+<g id="world">
+<g stroke="var(--border)" stroke-width="1" vector-effect="non-scaling-stroke" id="grid"></g>
+<path d="M-300 190 C-100 150 60 230 200 170 S 500 120 700 150 L700 180 C 500 150 300 200 200 205 S -100 190 -300 225Z" fill="var(--coral-fill)" stroke="var(--coral-line)" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".6"/>
+<g id="L-districts" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5" vector-effect="non-scaling-stroke">
+<path d="M40 30 L170 20 L180 120 L60 130Z"/><path d="M180 120 L170 20 L300 40 L310 130Z"/><path d="M60 130 L180 120 L310 130 L300 170 L50 165Z"/>
+</g>
+<g id="L-canopy"></g>
+<g id="L-sim">
+<path id="route" d="M60 120 C110 90 140 150 190 120 S 270 90 310 120" fill="none" stroke="var(--purple-line)" stroke-width="3" vector-effect="non-scaling-stroke"/>
+<path d="M90 160 L130 120 L200 125 L250 100" fill="none" stroke="var(--purple-line)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+<g id="agents"></g>
+</g>
+</g>
+<g id="compass" style="transform-origin:0 0;transform:translate(332px,28px)"><circle r="16" fill="var(--bg)" stroke="var(--border-strong)"/><path d="M0 -12 L5 4 L0 1 L-5 4Z" fill="var(--coral-line)"/><text class="ts" y="-19" text-anchor="middle">N</text></g>
+</g>
+</svg>
+</div>
+<dl class="cam" id="cam"></dl>
+<h3>Layers drawn, bottom to top</h3>
+<ul class="layer-list" id="layers"></ul>
+<div class="simbox" id="sim" hidden></div>
+</section>
+</div>
+<div class="data">
+<section><h3 id="t-block">Block</h3><pre id="j-block" tabindex="0"></pre></section>
+<section><h3 id="t-scene">Scene</h3><pre id="j-scene" tabindex="0"></pre><p class="note">Trimmed: nested <code>layer</code> objects also carry more fields; each scene also has <code>render_layers</code> and <code>legend</code>, and the story has a shared <code>map</code>.</p></section>
+</div>
+<div id="log" role="log" aria-live="off"></div>
+
+<h2>Structure</h2>
+<div class="diagram">
+<svg viewBox="0 0 720 270" role="img">
+<title>GeoStory model structure</title>
+<desc>A GeoStory owns scenes; a scene owns scene layers, each pointing to a Layer and a LayerStyleAssignment, and at most one scene simulation pointing to a SimulationRun and its outputs. A GeoStory also owns result presentations pointing to table outputs. Content blocks reference scenes and presentations by id.</desc>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="var(--border-strong)" stroke-width="1.5"/></marker></defs>
+<g fill="none" stroke="var(--border-strong)" stroke-width="1" marker-end="url(#ar)">
+<path d="M138 48H158V48H178"/><path d="M328 48H368"/><path d="M518 48H558"/><path d="M253 76V110"/><path d="M328 138H368"/><path d="M158 48V228H178"/><path d="M328 228H368"/><path d="M73 76V110" marker-end="none"/>
+</g>
+<g fill="none" stroke="var(--teal-line)" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#ar)">
+<path d="M138 125H148V34H178"/><path d="M73 166V248H178"/>
+</g>
+<rect class="box" x="8" y="20" width="130" height="56" rx="8"/>
+<text class="th" x="73" y="39" text-anchor="middle" dominant-baseline="central">GeoStory</text>
+<text class="ts" x="73" y="58" text-anchor="middle" dominant-baseline="central">title, status, campaign</text>
+<g class="c-teal"><rect x="8" y="110" width="130" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="73" y="129" text-anchor="middle" dominant-baseline="central">content</text>
+<text class="ts" x="73" y="148" text-anchor="middle" dominant-baseline="central">mapScene, simulationResult</text></g>
+<rect class="box" x="178" y="20" width="150" height="56" rx="8"/>
+<text class="th" x="253" y="39" text-anchor="middle" dominant-baseline="central">GeoStoryScene</text>
+<text class="ts" x="253" y="58" text-anchor="middle" dominant-baseline="central">unique geostory + order</text>
+<rect class="box" x="368" y="20" width="150" height="56" rx="8"/>
+<text class="th" x="443" y="39" text-anchor="middle" dominant-baseline="central">GeoStorySceneLayer</text>
+<text class="ts" x="443" y="58" text-anchor="middle" dominant-baseline="central">unique scene+layer+style</text>
+<rect class="box" x="558" y="20" width="150" height="56" rx="8"/>
+<text class="th" x="633" y="39" text-anchor="middle" dominant-baseline="central">Layer</text>
+<text class="ts" x="633" y="58" text-anchor="middle" dominant-baseline="central">+ LayerStyleAssignment</text>
+<g class="c-purple"><rect x="178" y="110" width="150" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="253" y="129" text-anchor="middle" dominant-baseline="central">GeoStorySceneSimulation</text>
+<text class="ts" x="253" y="148" text-anchor="middle" dominant-baseline="central">one per scene (optional)</text>
+<rect x="368" y="110" width="150" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="443" y="129" text-anchor="middle" dominant-baseline="central">SimulationRun</text>
+<text class="ts" x="443" y="148" text-anchor="middle" dominant-baseline="central">+ map_outputs, replay</text>
+<rect x="178" y="200" width="150" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="253" y="219" text-anchor="middle" dominant-baseline="central">GeoStoryResultPresentation</text>
+<text class="ts" x="253" y="238" text-anchor="middle" dominant-baseline="central">caption, view_type</text>
+<rect x="368" y="200" width="150" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="443" y="219" text-anchor="middle" dominant-baseline="central">SimulationOutput</text>
+<text class="ts" x="443" y="238" text-anchor="middle" dominant-baseline="central">kind table</text></g>
+<text class="ts" x="560" y="230">Dashed: id reference inside content</text>
+<path d="M545 226H553" stroke="var(--teal-line)" stroke-dasharray="4 3"/>
+</svg>
+</div>
+<ul class="rules">
+<li>A scene's <code>order</code> is unique within its GeoStory. <code>GeoStorySceneLayer</code> is unique per scene, layer and style assignment.</li>
+<li>A scene layer's layer must be public and published, and its sync state must not be FAILED or STALE. Layers that stop being public or published are left out of the response.</li>
+<li>Camera <code>center</code>, <code>zoom</code> and <code>bounds</code> may be null; a scene layer and a scene simulation cannot share a stack <code>display_order</code>.</li>
+<li><code>mapScene</code> anchors hold only <code>scene_id</code>, each scene at most once. <code>simulationResult</code> blocks hold only <code>presentation_id</code>, each presentation at most once.</li>
+<li>A scene's <code>simulation</code> is null when it has none or its run is no longer usable in the story. A block's <code>presentation</code> is null when its output is no longer publicly visible.</li>
+</ul>
+<footer>
+<p>Simplifies: one invented story with three scenes; only some layer, style and output fields are shown; the map is a schematic and its camera animation is an approximation, not MapLibre.</p>
+<p>The page shows the data contract and authoring structure, not how the web app decides when to switch scenes. The pick-by-anchor rule here follows <code>docs/api/geostories.md</code>. The legacy story-level <code>layers</code> field is not covered.</p>
+</footer>
+</main>
+<script type="application/json" id="ex">
+{
+"content":{"blocks":[
+{"type":"header","data":{"text":"Waterfront adaptation (example)","level":2}},
+{"type":"paragraph","data":{"text":"Example text introducing the district."}},
+{"type":"mapScene","data":{"scene_id":"00000000-0000-7000-8000-0000000000a1"}},
+{"type":"image","data":{"file":{"url":"/media/example.webp","mime":"image/webp","width":960,"height":640},"caption":"Example caption","alt":"Example alt text","withBorder":false,"withBackground":false,"stretched":false}},
+{"type":"mapScene","data":{"scene_id":"00000000-0000-7000-8000-0000000000a2"}},
+{"type":"simulationResult","data":{"presentation_id":"00000000-0000-7000-8000-0000000000b1","presentation":{"id":"00000000-0000-7000-8000-0000000000b1","caption":"Morning demand (example)","view":{"type":"line_chart","version":1,"x":"time","series":[{"field":"cyclists"}]},"source":{"type":"run","id":"00000000-0000-7000-8000-0000000000d1","title":"Example cyclist run","model":{"id":"00000000-0000-7000-8000-0000000000e1","title":"Example bicycle model"}},"output":{"id":"00000000-0000-7000-8000-0000000000f1","role":"hourly_flow","kind":"table","title":"Hourly cyclist flow","display_order":3,"data":{"schema_version":1,"profile":"timeseries","fields":[{"key":"time","label":"Time","type":"datetime","semantic":"time"},{"key":"cyclists","label":"Cyclists","type":"number","semantic":"measure"}],"columns":["time","cyclists"],"rows":[["2026-10-20T08:00:00Z",120.5],["2026-10-20T09:00:00Z",147.0]]},"views":[{"type":"line_chart","version":1,"x":"time","series":[{"field":"cyclists"}]}]}}}},
+{"type":"mapScene","data":{"scene_id":"00000000-0000-7000-8000-0000000000a3"}}
+]},
+"scenes":[
+{"id":"00000000-0000-7000-8000-0000000000a1","order":0,"title":"Overview","caption":"",
+ "camera":{"center":[10.0,53.55],"zoom":12.0,"bearing":0.0,"pitch":0.0,"bounds":null},
+ "transition":{"type":"fly","duration_ms":1500},
+ "layers":[
+  {"id":"00000000-0000-7000-8000-000000000101","layer":{"id":"00000000-0000-7000-8000-0000000000c1","name":"districts","publishing_state":"PUBLISHED","sync_state":"SYNCED","provider":{"id":"00000000-0000-7000-8000-0000000000aa","name":"Example provider"}},
+   "style_assignment":{"id":"00000000-0000-7000-8000-000000000201","style_id":"00000000-0000-7000-8000-000000000301","name":"outline","qualified_name":"example:outline","role":"default","format":"sld","style_layer_ids":[]},
+   "render_layer_ids":[],"source_key":"wms-00000000-0000-7000-8000-0000000000c1-00000000-0000-7000-8000-000000000301","display_order":0,"opacity":1.0,"features":{"mode":"all","attribute":null,"ids":[]}}
+ ],"simulation":null},
+{"id":"00000000-0000-7000-8000-0000000000a2","order":1,"title":"Promenade","caption":"Example caption for the scene.",
+ "camera":{"center":[9.97,53.54],"zoom":15.2,"bearing":-20.0,"pitch":45.0,"bounds":null},
+ "transition":{"type":"ease","duration_ms":1200},
+ "layers":[
+  {"id":"00000000-0000-7000-8000-000000000102","layer":{"id":"00000000-0000-7000-8000-0000000000c1","name":"districts","publishing_state":"PUBLISHED","sync_state":"SYNCED","provider":{"id":"00000000-0000-7000-8000-0000000000aa","name":"Example provider"}},
+   "style_assignment":{"id":"00000000-0000-7000-8000-000000000201","style_id":"00000000-0000-7000-8000-000000000301","name":"outline","qualified_name":"example:outline","role":"default","format":"sld","style_layer_ids":[]},
+   "render_layer_ids":[],"source_key":"wms-00000000-0000-7000-8000-0000000000c1-00000000-0000-7000-8000-000000000301","display_order":0,"opacity":0.5,"features":{"mode":"all","attribute":null,"ids":[]}},
+  {"id":"00000000-0000-7000-8000-000000000103","layer":{"id":"00000000-0000-7000-8000-0000000000c2","name":"tree_canopy","publishing_state":"PUBLISHED","sync_state":"SYNCED","provider":{"id":"00000000-0000-7000-8000-0000000000aa","name":"Example provider"}},
+   "style_assignment":{"id":"00000000-0000-7000-8000-000000000202","style_id":"00000000-0000-7000-8000-000000000302","name":"canopy","qualified_name":"example:canopy","role":"default","format":"mbstyle","style_layer_ids":["canopy-fill"]},
+   "render_layer_ids":["canopy-fill"],"source_key":"vector-00000000-0000-7000-8000-0000000000c2","display_order":1,"opacity":1.0,"features":{"mode":"highlight","attribute":"tree_id","ids":[101,102,103]}}
+ ],"simulation":null},
+{"id":"00000000-0000-7000-8000-0000000000a3","order":2,"title":"Bike replay","caption":"",
+ "camera":{"center":[9.99,53.53],"zoom":14.0,"bearing":10.0,"pitch":30.0,"bounds":null},
+ "transition":{"type":"jump","duration_ms":0},
+ "layers":[
+  {"id":"00000000-0000-7000-8000-000000000104","layer":{"id":"00000000-0000-7000-8000-0000000000c1","name":"districts","publishing_state":"PUBLISHED","sync_state":"SYNCED","provider":{"id":"00000000-0000-7000-8000-0000000000aa","name":"Example provider"}},
+   "style_assignment":{"id":"00000000-0000-7000-8000-000000000201","style_id":"00000000-0000-7000-8000-000000000301","name":"outline","qualified_name":"example:outline","role":"default","format":"sld","style_layer_ids":[]},
+   "render_layer_ids":[],"source_key":"wms-00000000-0000-7000-8000-0000000000c1-00000000-0000-7000-8000-000000000301","display_order":0,"opacity":1.0,"features":{"mode":"all","attribute":null,"ids":[]}}
+ ],
+ "simulation":{"display_order":1,
+  "run":{"id":"00000000-0000-7000-8000-0000000000d1","title":"Example cyclist run","model":{"id":"00000000-0000-7000-8000-0000000000e1","title":"Example bicycle model"}},
+  "time":{"start":"2026-09-08T11:00:00+02:00","end":"2026-09-08T14:14:29+02:00","timezone":"Europe/Berlin"},
+  "bounds":[9.73,53.39,10.32,53.74],
+  "map_outputs":[{"role":"bike_flow","kind":"vector_layer","source_layer":"bike_flow"}],
+  "replay":{"output":{"role":"replay","kind":"trips"},"start_s":2400,"end_s":3300,"playback_rate":30,"loop":true}}}
+]}
+</script>
+<script>
+const D=JSON.parse(document.getElementById('ex').textContent),B=D.content.blocks,SC=D.scenes;
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+let cur=0,prevScene=null;
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function sceneIndex(i){for(let j=i;j>=0;j--)if(B[j].type==='mapScene')return SC.findIndex(s=>s.id===B[j].data.scene_id);return 0}
+// static schematic parts
+const g=$('grid');for(let v=-300;v<=700;v+=60){for(const [a,b,c,d] of [[v,-300,v,600],[-300,v,700,v]]){const l=document.createElementNS(NS,'path');l.setAttribute('d',`M${a} ${b}L${c} ${d}`);g.appendChild(l)}}
+const TREES=[[90,60,101],[120,90,102],[150,50,103],[210,60,104],[250,80,105],[280,60,106],[110,150,107],[200,150,108],[260,145,109]];
+for(const [x,y,id] of TREES){const c=document.createElementNS(NS,'circle');c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',7);c.dataset.id=id;$('L-canopy').appendChild(c)}
+const AG=[0,1,2,3,4].map(k=>{const c=document.createElementNS(NS,'circle');c.setAttribute('r',4);c.setAttribute('fill','var(--purple-line)');c.setAttribute('cx',60);c.setAttribute('cy',120);$('agents').appendChild(c);return c});
+function animateAgents(on){AG.forEach((c,k)=>{c.replaceChildren();if(on&&!RM){const m=document.createElementNS(NS,'animateMotion');m.setAttribute('dur','6s');m.setAttribute('begin',(-k*1.2)+'s');m.setAttribute('repeatCount','indefinite');m.setAttribute('path','M0 0 C50 -30 80 30 130 0 S 210 -30 250 0');c.setAttribute('cx',60);c.setAttribute('cy',120);c.appendChild(m)}})}
+function logRow(c,route,call,note){const row=el('div','row'),a=el('div');const d=el('span','dot');d.style.background=c;a.appendChild(d);a.appendChild(document.createTextNode(route));const b=el('div'),code=el('code',null,call);b.appendChild(code);b.appendChild(el('div','note',note));row.appendChild(a);row.appendChild(b);const L=$('log');L.insertBefore(row,L.firstChild);while(L.children.length>8)L.lastChild.remove()}
+const COL={t:'#1D9E75',p:'#7F77DD',g:'#888780'};
+function renderBlocks(){const box=$('blocks');box.replaceChildren();B.forEach((b,i)=>{
+const x=el('button','blk');x.type='button';if(i===cur)x.setAttribute('aria-current','true');
+const k=el('span','k',b.type);x.appendChild(k);
+if(b.type==='header'){x.appendChild(el('span','head'))}
+else if(b.type==='paragraph'){x.appendChild(el('i'));x.appendChild(el('i'))}
+else if(b.type==='image'){x.appendChild(el('span','img'))}
+else if(b.type==='mapScene'){x.classList.add('anchor');const s=SC.findIndex(s=>s.id===b.data.scene_id);x.appendChild(document.createTextNode('anchor: scene '+SC[s].order+', '+SC[s].title))}
+else if(b.type==='simulationResult'){x.classList.add('sim');const bars=el('span','bars');[40,70,100,60].forEach(h=>{const q=document.createElement('b');q.style.height=h+'%';bars.appendChild(q)});x.appendChild(bars);x.appendChild(document.createTextNode(b.data.presentation.caption))}
+x.onclick=()=>go(i);box.appendChild(x)})}
+function renderScene(k){
+const s=SC[k],c=s.camera;
+$('maptitle').textContent='Scene '+s.order+': '+s.title;
+const cx=(c.center[0]-9.9)*1800,cy=(53.6-c.center[1])*2600,sc=Math.pow(2,(c.zoom-12)/2.5),cp=Math.cos(c.pitch*Math.PI/180);
+const dur=RM||s.transition.type==='jump'?0:s.transition.duration_ms;
+const w=$('world');w.style.transitionDuration=dur+'ms';w.style.transitionTimingFunction=s.transition.type==='ease'?'ease-in-out':'ease';
+w.style.transform=`translate(180px,130px) scale(1,${cp.toFixed(3)}) rotate(${-c.bearing}deg) scale(${sc.toFixed(3)}) translate(${-cx.toFixed(1)}px,${-cy.toFixed(1)}px)`;
+$('compass').style.transitionDuration=dur+'ms';$('compass').style.transform=`translate(332px,28px) rotate(${-c.bearing}deg)`;
+const cd=$('cam');cd.replaceChildren();
+[['center [lng, lat]','['+c.center.join(', ')+']'],['zoom',c.zoom],['bearing',c.bearing+'°'],['pitch',c.pitch+'°'],['transition',s.transition.type+', '+s.transition.duration_ms+' ms']].forEach(([a,b])=>{cd.appendChild(el('dt',null,a));cd.appendChild(el('dd',null,String(b)))});
+const L=$('layers');L.replaceChildren();
+const items=s.layers.map(l=>({o:l.display_order,l}));if(s.simulation)items.push({o:s.simulation.display_order,sim:s.simulation});
+items.sort((a,b)=>a.o-b.o);
+let canopyOn=0,distOp=0,hl=[];
+items.forEach(it=>{const li=el('li'),sw=el('span','sw');
+if(it.sim){sw.style.background='var(--purple-line)';li.appendChild(sw);li.appendChild(document.createTextNode('simulation: '+it.sim.map_outputs.map(m=>m.role).join(', ')));li.appendChild(el('div','note','display_order '+it.o+', drawn above catalog layers in the same stack'))}
+else{const l=it.l;sw.style.background=l.layer.name==='tree_canopy'?'var(--teal-line)':'var(--border-strong)';li.appendChild(sw);li.appendChild(document.createTextNode(l.layer.name));
+li.appendChild(el('div','note','style '+l.style_assignment.name+' ('+l.style_assignment.format+', '+l.style_assignment.role+'), opacity '+l.opacity+', features '+l.features.mode+(l.features.ids.length?' '+l.features.attribute+' = '+l.features.ids.join(', '):'')));
+if(l.layer.name==='tree_canopy'){canopyOn=1;if(l.features.mode==='highlight')hl=l.features.ids}else distOp=l.opacity}
+L.appendChild(li)});
+$('L-districts').style.display=distOp?'':'none';$('L-districts').style.opacity=distOp;
+$('L-canopy').style.display=canopyOn?'':'none';
+$('L-canopy').querySelectorAll('circle').forEach(n=>{const on=hl.includes(+n.dataset.id);n.setAttribute('fill',on?'var(--teal-line)':'var(--teal-fill)');n.setAttribute('stroke','var(--teal-line)');n.setAttribute('opacity',hl.length&&!on?.5:1)});
+$('L-sim').style.display=s.simulation?'':'none';animateAgents(!!s.simulation);
+const sm=$('sim');if(s.simulation){const m=s.simulation,r=m.replay;sm.hidden=false;sm.replaceChildren(el('div',null,'Simulation (example): '+m.run.title),el('div',null,'Model: '+m.run.model.title),el('div',null,'Time: '+m.time.start+' to '+m.time.end+' ('+m.time.timezone+')'),el('div',null,'Replay window '+r.start_s+' to '+r.end_s+' s after start, '+r.playback_rate+' simulated s per real s, loop '+r.loop))}else sm.hidden=true;
+return s}
+function go(i){
+i=Math.max(0,Math.min(B.length-1,i));cur=i;const k=sceneIndex(i),b=B[i];
+renderBlocks();
+const s=renderScene(k);
+$('pos').textContent='Block '+(i+1)+' of '+B.length+', scene '+s.order;
+$('prev').disabled=i===0;$('next').disabled=i===B.length-1;
+$('t-block').textContent='Block: content.blocks['+i+']';
+$('j-block').textContent=JSON.stringify(b,null,1);
+$('t-scene').textContent='Scene: scenes['+k+']';
+const view={...s};delete view.render_layers;delete view.legend;
+$('j-scene').textContent=JSON.stringify(view,null,1);
+logRow(COL.g,'block '+(i+1)+': '+b.type,'content.blocks['+i+'].type','From the story detail response. '+(b.type==='mapScene'?'data.scene_id names the scene; the anchor holds nothing else.':b.type==='simulationResult'?'data.presentation_id is stored; data.presentation is added by the API on read.':'Rich content, stored as an Editor.js document.'));
+if(prevScene!==k){
+prevScene=k;
+logRow(COL.t,'active scene','scenes['+k+'].id, .order, .title','Scenes are ordered by order; here the scene is picked by the nearest anchor at or above the block.');
+logRow(COL.t,'camera','scenes['+k+'].camera.center, .zoom, .bearing, .pitch','center is [lng, lat]; any of center, zoom, bounds may be null.');
+logRow(COL.t,'transition','scenes['+k+'].transition.type, .duration_ms','fly, ease or jump.');
+logRow(COL.t,'layers and styles','scenes['+k+'].layers[].layer.name, .style_assignment, .opacity, .features','Pinned style per scene layer; display_order sets the stack.');
+logRow(COL.p,'simulation','scenes['+k+'].simulation','run, time, map_outputs and replay, or null when the scene has none.')}
+}
+$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
+go(0);
+</script>
+</body>
+</html>

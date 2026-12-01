@@ -1,7 +1,7 @@
 """Client for runners that speak OGC API – Processes, Part 1: Core 1.0 (OGC 18-062r2).
 
 All HTTP to ``ogc-api-processes`` runners lives here; ``jobs.py`` decides what
-happens to the job. Design: ``docs/development/geosimulations-ogc-api-processes-design.md``.
+happens to the job. Design: ``docs/architecture/geosimulations.md``.
 
 Nothing a runner answers is trusted. Every URL is checked before a request:
 http(s) only, on the runner's ``base_url`` origin, or (package downloads only)

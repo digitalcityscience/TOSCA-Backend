@@ -1,7 +1,7 @@
 """
 Backfill-all migration of ``MediaAsset`` storage objects onto the canonical
 Garage path scheme (epic-11 PR2, §4 of
-``docs/development/epic-11-campaign-ownership-visibility-garage-lifecycle-14082026.md``).
+``docs/architecture/media-storage.md``).
 
 Design constraints from the ticket, and how this module satisfies them:
 

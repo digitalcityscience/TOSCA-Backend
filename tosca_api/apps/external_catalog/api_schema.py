@@ -20,23 +20,25 @@ class ExternalServiceCapabilitiesSchema(serializers.Serializer):
 
 
 class ExternalServiceSchema(serializers.Serializer):
-    id = serializers.UUIDField()
+    id = serializers.UUIDField(help_text="Service id.")
     slug = serializers.SlugField(help_text="Stable id; items reference services by slug.")
-    service_type = serializers.ChoiceField(choices=ExternalService.ServiceType.choices)
-    title = serializers.CharField()
+    service_type = serializers.ChoiceField(
+        choices=ExternalService.ServiceType.choices, help_text="`ogc_api_features` or `sensorthings`."
+    )
+    title = serializers.CharField(help_text="Display title.")
     base_url = serializers.URLField(help_text="Fetch features/observations directly from here.")
-    attribution = serializers.CharField(allow_blank=True)
-    capabilities = ExternalServiceCapabilitiesSchema()
+    attribution = serializers.CharField(allow_blank=True, help_text="Attribution text to show with the data.")
+    capabilities = ExternalServiceCapabilitiesSchema(help_text="What the map client may do with this service.")
     mqtt_url = serializers.CharField(
         required=False, allow_blank=True, help_text="SensorThings services only; may be empty."
     )
 
 
 class ExternalCategorySummarySchema(serializers.Serializer):
-    slug = serializers.SlugField()
-    title = serializers.CharField()
-    description = serializers.CharField(allow_blank=True)
-    display_order = serializers.IntegerField()
+    slug = serializers.SlugField(help_text="Stable id; use it in the category detail path.")
+    title = serializers.CharField(help_text="Display title.")
+    description = serializers.CharField(allow_blank=True, help_text="Short description; may be empty.")
+    display_order = serializers.IntegerField(help_text="Sort position; lower first.")
     item_count = serializers.IntegerField(help_text="Items listed to the caller.")
 
 
@@ -52,22 +54,24 @@ class SensorThingsSourceSchema(serializers.Serializer):
 
 
 class FilterConditionSchema(serializers.Serializer):
-    property = serializers.CharField()
-    operator = serializers.ChoiceField(choices=["eq", "neq", "lt", "lte", "gt", "gte", "contains"])
+    property = serializers.CharField(help_text="Attribute name.")
+    operator = serializers.ChoiceField(
+        choices=["eq", "neq", "lt", "lte", "gt", "gte", "contains"], help_text="Comparison operator."
+    )
     value = serializers.JSONField(help_text="String, number or boolean.")
 
 
 class OgcDefaultsSchema(serializers.Serializer):
     properties = serializers.ListField(child=serializers.CharField(), help_text="Empty = all attributes.")
-    filter = FilterConditionSchema(many=True)
+    filter = FilterConditionSchema(many=True, help_text="Initial filter conditions; empty = none.")
 
 
 class ItemStyleSchema(serializers.Serializer):
-    color = serializers.RegexField(r"^#[0-9a-fA-F]{6}$")
+    color = serializers.RegexField(r"^#[0-9a-fA-F]{6}$", help_text="Hex color of the item on the map.")
 
 
 class ItemLoadingSchema(serializers.Serializer):
-    min_zoom = serializers.FloatField(allow_null=True)
+    min_zoom = serializers.FloatField(allow_null=True, help_text="Zoom level from which to load data; null = no limit.")
 
 
 class ItemAvailabilitySchema(serializers.Serializer):
@@ -77,29 +81,31 @@ class ItemAvailabilitySchema(serializers.Serializer):
     feature_count = serializers.IntegerField(
         allow_null=True, help_text="Features (OGC) or datastreams (SensorThings); use instead of $count."
     )
-    checked_at = serializers.DateTimeField(allow_null=True)
+    checked_at = serializers.DateTimeField(allow_null=True, help_text="Time of the last health check; null until checked.")
 
 
 class ExternalCategoryItemSchema(serializers.Serializer):
-    id = serializers.UUIDField()
+    id = serializers.UUIDField(help_text="Item id.")
     title = serializers.CharField(help_text="From the service.")
     description = serializers.CharField(allow_blank=True, help_text="From the service; may be long or empty.")
     service = serializers.SlugField(help_text="Slug of a service in external-services.")
-    service_type = serializers.ChoiceField(choices=ExternalService.ServiceType.choices)
+    service_type = serializers.ChoiceField(
+        choices=ExternalService.ServiceType.choices, help_text="Type of the item's service."
+    )
     ogc = OgcSourceSchema(required=False, help_text="OGC API items only.")
     defaults = OgcDefaultsSchema(required=False, help_text="OGC API items only: initial query.")
     sensorthings = SensorThingsSourceSchema(required=False, help_text="SensorThings items only.")
-    style = ItemStyleSchema()
-    loading = ItemLoadingSchema()
-    availability = ItemAvailabilitySchema()
+    style = ItemStyleSchema(help_text="Map styling.")
+    loading = ItemLoadingSchema(help_text="Loading hints.")
+    availability = ItemAvailabilitySchema(help_text="Result of the last health check.")
 
 
 class ExternalCategoryDetailSchema(serializers.Serializer):
-    slug = serializers.SlugField()
-    title = serializers.CharField()
-    description = serializers.CharField(allow_blank=True)
-    items = ExternalCategoryItemSchema(many=True)
+    slug = serializers.SlugField(help_text="Category slug.")
+    title = serializers.CharField(help_text="Display title.")
+    description = serializers.CharField(allow_blank=True, help_text="Short description; may be empty.")
+    items = ExternalCategoryItemSchema(many=True, help_text="Listed items in display order.")
 
 
 class NotFoundSchema(serializers.Serializer):
-    detail = serializers.CharField()
+    detail = serializers.CharField(help_text="Reason, for example `Category not found.`")

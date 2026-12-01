@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulation job flow</title>
+<style>
+:root{
+  --bg:#ffffff;--surface:#f6f7f8;--border:#d9dde2;--border-strong:#aab1b9;--text:#1c2024;--text-secondary:#5f6b76;--accent:#0f766e;
+  --teal-fill:#e1f5ee;--teal-line:#0f6e56;--teal-th:#085041;
+  --purple-fill:#eeedfe;--purple-line:#534ab7;--purple-th:#3c3489;
+  --coral-fill:#faece7;--coral-line:#993c1d;--coral-th:#712b13;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#14171a;--surface:#1d2226;--border:#343b42;--border-strong:#56606a;--text:#e8ebee;--text-secondary:#9aa5b1;--accent:#2dd4bf;
+  --teal-fill:#04342c;--teal-line:#5dcaa5;--teal-th:#9fe1cb;
+  --purple-fill:#26215c;--purple-line:#afa9ec;--purple-th:#cecbf6;
+  --coral-fill:#4a1b0c;--coral-line:#f0997b;--coral-th:#f5c4b3;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 32px}
+h1{font-size:24px;line-height:1.25;margin:0 0 6px}
+.lead{margin:0 0 12px;color:var(--text-secondary)}
+details{margin:0 0 14px;font-size:14px;color:var(--text-secondary)}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+details ul{margin:6px 0 0;padding-left:20px}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+button{font:inherit;font-size:14px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.speed{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary);margin-left:auto}
+.speed input{width:110px;accent-color:var(--accent)}
+#spo{min-width:32px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin:0 0 6px}
+.legend svg{vertical-align:-1px}
+.diagram{overflow-x:auto}
+.diagram svg{display:block;width:100%;min-width:560px;height:auto}
+.box{fill:var(--surface);stroke:var(--border-strong);stroke-width:.5}
+.th{font-size:14px;font-weight:500;fill:var(--text)}
+.ts{font-size:12px;fill:var(--text-secondary)}
+.c-teal rect{fill:var(--teal-fill);stroke:var(--teal-line)}.c-teal .th{fill:var(--teal-th)}.c-teal .ts{fill:var(--teal-line)}
+.c-purple rect{fill:var(--purple-fill);stroke:var(--purple-line)}.c-purple .th{fill:var(--purple-th)}.c-purple .ts{fill:var(--purple-line)}
+.c-coral rect{fill:var(--coral-fill);stroke:var(--coral-line)}.c-coral .th{fill:var(--coral-th)}.c-coral .ts{fill:var(--coral-line)}
+#log{min-height:300px;margin-top:8px}
+.row{display:grid;grid-template-columns:190px minmax(0,1fr);gap:10px;font-size:13px;padding:6px 0;border-bottom:.5px solid var(--border)}
+.row .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px}
+.row code{font-size:12px;overflow-wrap:anywhere}
+.row .note{color:var(--text-secondary);font-size:12px}
+footer{margin-top:16px;font-size:12px;color:var(--text-secondary)}
+footer p{margin:0 0 4px}
+@media (max-width:520px){.row{grid-template-columns:minmax(0,1fr);gap:2px}.speed{margin-left:0}}
+</style>
+</head>
+<body>
+<main>
+<h1>Simulation job flow</h1>
+<p class="lead">How a started simulation run becomes a job, waits in the queue, is sent to a runner, and comes back as a result package, with the API call behind each step.</p>
+<details open><summary>How to read this</summary>
+<ul>
+<li>Press a Start button to send a run. Each dot is one job; its colour is its runner.</li>
+<li>The log under the diagram names the call or function behind every movement. "No HTTP" means it happens inside TOSCA.</li>
+<li>The diagram shows an OGC API Processes runner, which TOSCA polls for status. A tosca-v1 runner is sent <code>POST /jobs</code> and reports back by callback instead.</li>
+<li>Timings are compressed; the speed slider and Pause change the pace.</li>
+</ul></details>
+<h2 class="sr-only">Animated flow of simulation jobs between callers, the TOSCA queue and queue worker, three simulation runners and object storage, with a log naming the API call behind each movement.</h2>
+<div class="controls">
+<button type="button" onclick="start('bike')">Start bike run</button>
+<button type="button" onclick="start('noise')">Start noise run</button>
+<button type="button" onclick="start('flood')">Start flood run</button>
+<button type="button" id="pp" aria-pressed="false">Pause</button>
+<label class="speed">Speed
+<input type="range" id="sp" min="0.4" max="2" step="0.1" value="1" oninput="SP=+this.value;spo.textContent=SP.toFixed(1)+'x'">
+<span id="spo">1.0x</span></label>
+</div>
+<div class="legend">
+<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="#1D9E75"/></svg> Job or its package</span>
+<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="none" stroke="#1D9E75" stroke-width="1.5"/></svg> Status poll and its answer</span>
+<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="none" stroke="#888780" stroke-width="1.5"/></svg> Beat tick, task geosim.drain</span>
+</div>
+<div class="diagram">
+<svg viewBox="0 0 680 420" role="img">
+<title>Simulation job flow with API calls</title>
+<desc>Callers send runs to the TOSCA API, jobs wait in the queue, the queue worker dispatches them to one runner per simulation, runners upload packages to object storage and the queue worker imports them.</desc>
+<rect x="156" y="10" width="312" height="310" rx="8" fill="none" stroke="var(--border-strong)" stroke-width="0.5" stroke-dasharray="4 4"/>
+<text class="ts" x="170" y="28">TOSCA backend</text>
+<g fill="none" stroke="var(--border-strong)" stroke-width="1">
+<path d="M144 68H170"/><path d="M238 96V130"/><path d="M306 158H322"/><path d="M390 96V130"/>
+<path d="M458 158H482"/><path d="M482 68V378"/><path d="M482 68H500"/><path d="M482 158H500"/><path d="M482 248H500"/>
+<path d="M458 378H482"/><path d="M390 186V350"/><path d="M322 180L306 250"/><path d="M170 268H76V96"/>
+</g>
+<rect class="box" x="8" y="40" width="136" height="56" rx="8"/>
+<text class="th" x="76" y="59" text-anchor="middle" dominant-baseline="central">Callers</text>
+<text class="ts" x="76" y="78" text-anchor="middle" dominant-baseline="central">Web app, partners</text>
+<rect class="box" x="170" y="40" width="136" height="56" rx="8"/>
+<text class="th" x="238" y="59" text-anchor="middle" dominant-baseline="central">API and policy</text>
+<text class="ts" x="238" y="78" text-anchor="middle" dominant-baseline="central">Auth, quota, reuse</text>
+<rect class="box" x="322" y="40" width="136" height="56" rx="8"/>
+<text class="th" x="390" y="59" text-anchor="middle" dominant-baseline="central">Celery beat</text>
+<text class="ts" x="390" y="78" text-anchor="middle" dominant-baseline="central">Tick via Redis</text>
+<rect class="box" x="170" y="130" width="136" height="56" rx="8"/>
+<text class="th" x="238" y="149" text-anchor="middle" dominant-baseline="central">Job queue</text>
+<text class="ts" id="qs" x="238" y="168" text-anchor="middle" dominant-baseline="central">0 waiting</text>
+<rect class="box" x="322" y="130" width="136" height="56" rx="8"/>
+<text class="th" x="390" y="149" text-anchor="middle" dominant-baseline="central">Queue worker</text>
+<text class="ts" x="390" y="168" text-anchor="middle" dominant-baseline="central">Celery, drains queue</text>
+<rect class="box" x="170" y="240" width="136" height="56" rx="8"/>
+<text class="th" x="238" y="259" text-anchor="middle" dominant-baseline="central">Finished runs</text>
+<text class="ts" x="238" y="278" text-anchor="middle" dominant-baseline="central">Layers and KPIs</text>
+<rect class="box" x="322" y="350" width="136" height="56" rx="8"/>
+<text class="th" x="390" y="369" text-anchor="middle" dominant-baseline="central">Object storage</text>
+<text class="ts" x="390" y="388" text-anchor="middle" dominant-baseline="central">Result packages</text>
+<g class="c-teal"><rect x="500" y="40" width="164" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="572" y="59" text-anchor="middle" dominant-baseline="central">Bike runner</text>
+<text class="ts" id="t-bike" x="572" y="78" text-anchor="middle" dominant-baseline="central">Idle</text></g>
+<g class="c-purple"><rect x="500" y="130" width="164" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="572" y="149" text-anchor="middle" dominant-baseline="central">Noise runner</text>
+<text class="ts" id="t-noise" x="572" y="168" text-anchor="middle" dominant-baseline="central">Idle</text></g>
+<g class="c-coral"><rect x="500" y="220" width="164" height="56" rx="8" stroke-width="0.5"/>
+<text class="th" x="572" y="239" text-anchor="middle" dominant-baseline="central">Flood runner</text>
+<text class="ts" id="t-flood" x="572" y="258" text-anchor="middle" dominant-baseline="central">Idle</text></g>
+<g id="dots"></g>
+</svg>
+</div>
+<div id="log" role="log" aria-live="off"></div>
+<footer>
+<p>Depicts the optional Celery and Redis task backend (<code>TOSCA_TASK_BACKEND=celery</code>): Celery beat runs task <code>geosim.drain</code> every <code>poll_seconds</code> (5 s by default) on the queue worker.</p>
+<p>The default database backend has no Redis and no beat: the <code>run_simulation_worker</code> command polls the same Postgres queue itself, at the same interval.</p>
+</footer>
+</main>
+<script>
+const NS='http://www.w3.org/2000/svg',G=document.getElementById('dots');
+// Users who prefer reduced motion start paused and press Play.
+let PAUSED=matchMedia('(prefers-reduced-motion: reduce)').matches,SP=1;
+const spo=document.getElementById('spo'),pp=document.getElementById('pp');
+function paintPause(){pp.textContent=PAUSED?'Play':'Pause';pp.setAttribute('aria-pressed',PAUSED)}
+pp.onclick=()=>{PAUSED=!PAUSED;paintPause()};paintPause();
+const S={bike:{n:'Bike',c:'#1D9E75',y:68,k:2},noise:{n:'Noise',c:'#7F77DD',y:158,k:3},flood:{n:'Flood',c:'#D85A30',y:248,k:5}};
+for(const k in S)S[k].t=document.getElementById('t-'+k);
+const W=[],qs=document.getElementById('qs'),log=document.getElementById('log');
+function say(R,route,call,note){
+const row=document.createElement('div');row.className='row';
+const a=document.createElement('div');
+const b=document.createElement('span');b.className='dot';b.style.background=R.c;
+a.appendChild(b);a.appendChild(document.createTextNode(R.n+': '+route));
+const c=document.createElement('div');const code=document.createElement('code');code.textContent=call;
+const n=document.createElement('div');n.className='note';n.textContent=note;
+c.appendChild(code);c.appendChild(n);row.appendChild(a);row.appendChild(c);
+log.insertBefore(row,log.firstChild);while(log.children.length>6)log.lastChild.remove()}
+function put(el,p){el.setAttribute('cx',p[0]);el.setAttribute('cy',p[1])}
+function dot(c,r){const e=document.createElementNS(NS,'circle');e.setAttribute('r',r);if(r>4){e.setAttribute('fill',c)}else{e.setAttribute('fill','none');e.setAttribute('stroke',c);e.setAttribute('stroke-width','1.5')}put(e,[-20,-20]);G.appendChild(e);return e}
+function seg(el,a,b){return new Promise(r=>{const d=Math.hypot(b[0]-a[0],b[1]-a[1]);let k=0,last=performance.now();(function f(t){if(!PAUSED)k=Math.min(1,k+Math.max(0,t-last)*0.09*SP/Math.max(d,1));last=t;put(el,[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]);k<1?requestAnimationFrame(f):r()})(last)})}
+async function mv(el,p){for(let i=1;i<p.length;i++)await seg(el,p[i-1],p[i])}
+function lay(){W.forEach((d,i)=>put(d,[180+i*14,198]));qs.textContent=W.length+' waiting'}
+let Q=[];const tick=()=>new Promise(r=>Q.push(r));
+(function beat(){setTimeout(async()=>{const p=dot('#888780',4);await mv(p,[[390,68],[390,158]]);p.remove();const q=Q;Q=[];q.forEach(r=>r());beat()},3500/SP)})();
+async function poll(R,status){const p=dot(R.c,4);say(R,'queue worker to runner','GET <status URL> (/jobs/{jobID})','Status poll with the runner token. Answer: statusInfo, status '+status);await mv(p,[[390,158],[482,158],[482,R.y],[500,R.y]]);await mv(p,[[500,R.y],[482,R.y],[482,158],[390,158]]);p.remove()}
+async function start(s){
+const R=S[s],d=dot(R.c,6);
+say(R,'caller to API','POST /api/v1/geosimulations/{model_id}/runs/','Bearer JWT from Keycloak. Answer 202 (queued) or 200 (identical run reused). Partners use POST /api/v1/ogcapi/processes/{id}/execution');
+await mv(d,[[76,68],[238,68]]);
+say(R,'API to job queue','policy.start_run() > jobs.start_run()','No HTTP. Quotas checked, a run (queued) and a job (pending) are created in Postgres');
+await mv(d,[[238,68],[238,158]]);
+W.push(d);lay();
+for(;;){await tick();if(!R.busy)break;say(R,'stays in queue','dispatch()','The runner already holds max_concurrent_jobs jobs. The job is released and tried again after 30 s (here: the next tick)')}
+R.busy=1;W.splice(W.indexOf(d),1);lay();
+say(R,'job queue to queue worker','claim_next_job()','No HTTP. SELECT … FOR UPDATE SKIP LOCKED, so two queue workers never take the same job');
+await mv(d,[[238,158],[390,158]]);
+say(R,'queue worker to runner','POST {runner}/processes/{id}/execution','Prefer: respond-async, runner Bearer token, inputs plus tosca_upload (a presigned PUT URL). Answer: 201, Location: status URL');
+await mv(d,[[390,158],[482,158],[482,R.y],[650,R.y]]);
+R.t.textContent='Simulating';
+for(let i=0;i<R.k;i++){await tick();await poll(R,'running')}
+say(R,'runner to object storage','PUT <presigned upload URL>','The result package zip. The runner holds no storage credentials, only this expiring URL');
+await mv(d,[[650,R.y],[482,R.y],[482,378],[390,378]]);
+R.t.textContent='Idle';R.busy=0;
+await tick();await poll(R,'successful. The job becomes uploaded');
+say(R,'object storage to queue worker','import_uploaded_package()','No HTTP to the runner. The queue worker reads the zip from storage and validates the manifest');
+await mv(d,[[390,378],[390,158]]);
+say(R,'queue worker to finished runs','database writes','No HTTP. Outputs, KPIs and layers are stored; run and job become succeeded');
+await mv(d,[[390,158],[238,268]]);
+say(R,'finished run to caller','GET /api/v1/geosimulations/runs/{id}/','The web app polls the run. Partners use GET /api/v1/ogcapi/jobs/{id}/results');
+await mv(d,[[238,268],[76,268],[76,68]]);d.remove();
+}
+['bike','noise','bike'].forEach((s,i)=>setTimeout(()=>start(s),i*3000));
+</script>
+</body>
+</html>

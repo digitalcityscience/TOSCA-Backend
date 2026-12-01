@@ -46,7 +46,7 @@ dev = [
     "pre-commit>=4.0.0",
 ]
 
-# Optional task backend: TOSCA_TASK_BACKEND=celery (see docs/implementation/geosimulations-queue-and-ogc-plan.md).
+# Optional task backend: TOSCA_TASK_BACKEND=celery (see docs/guides/geosimulations-setup.md).
 celery = [
     "celery>=5.5.0",
     "redis>=5.2.0",

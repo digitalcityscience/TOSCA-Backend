@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:tosca:simulation-profile-1",
   "title": "TOSCA simulation profile 1",
-  "description": "The x-ui (per input) and x-tosca (per process) vocabulary of profile 1, and the fixed value schemas of the feature-select and feature-edits inputs. See docs/development/geosimulations-simulation-profile.md. Every $ref here is local.",
+  "description": "The x-ui (per input) and x-tosca (per process) vocabulary of profile 1, and the fixed value schemas of the feature-select and feature-edits inputs. See docs/api/geosimulations-profile.md. Every $ref here is local.",
   "$defs": {
     "widget": {
       "enum": [

@@ -25,29 +25,40 @@ class ImageDerivativeView(APIView):
         tags=["media"],
         operation_id="media_image_derivative",
         summary="Serve an optimized image derivative",
+        description=(
+            "Anonymous: the view has no authentication or permission classes. Reads the original from the "
+            "`default` storage alias by its storage path, encodes it as WebP or AVIF (optionally resized to a "
+            "fixed width), caches the result and returns the image with `Cache-Control: public, max-age=31536000, "
+            "immutable`. Story payloads do not embed derivative URLs; the `src` is the storage path of a media "
+            "URL, for example `geostories/<id>/hero/image.jpg`."
+        ),
         parameters=[
             OpenApiParameter(
                 name="src",
-                description="Django storage path for the original image.",
+                description="Storage path of the original image in the `default` storage alias, for example `geostories/<id>/hero/image.jpg`.",
                 required=True,
                 type=str,
             ),
             OpenApiParameter(
                 name="fmt",
-                description="Derivative format: webp or avif.",
+                description="Derivative format.",
                 required=True,
                 type=str,
+                enum=["webp", "avif"],
             ),
             OpenApiParameter(
                 name="w",
-                description="Optional width: 480, 960, 1440, or 1920.",
+                description="Optional width in pixels; without it the original size is kept.",
                 required=False,
                 type=int,
+                enum=[480, 960, 1440, 1920],
             ),
         ],
         responses={
-            200: OpenApiResponse(description="Optimized image body."),
-            400: OpenApiResponse(description="Unsupported format or width."),
+            200: OpenApiResponse(description="Optimized image body, `image/webp` or `image/avif`."),
+            400: OpenApiResponse(
+                description="`src` or `fmt` missing, unsupported format, width or source path; body `{\"detail\": \"...\"}`."
+            ),
             404: OpenApiResponse(description="Original image not found."),
             501: OpenApiResponse(description="Requested encoder is unavailable."),
         },

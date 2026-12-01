@@ -1,76 +1,60 @@
-# Git Workflow
+# Git workflow
 
-Welcome! 👋  
-This guide helps you contribute to the project — whether you're fixing a typo or adding a new feature.
+How you contribute to the TOSCA backend: issues, branches, commits and pull requests. The short checklist is in [Contributing](../../.github/CONTRIBUTING.md).
 
-## 🛠️ Before You Code: Should You Open an Issue?
+## Issues
 
-- **For small changes** (typos, docs, minor fixes):  
-  → You can skip the issue and go straight to a pull request.
+For a typo, a documentation fix or another small change, open a pull request directly. For a new feature, a large change or anything unclear, open an issue first at [TOSCA-Backend issues](https://github.com/digitalcityscience/TOSCA-Backend/issues) so the work is discussed before you spend time on it.
 
-- **For new features, big changes, or anything unclear**:  
-  → **Please open an issue first** on GitHub.  
-  → This avoids duplicate work and lets others help or give feedback.
+## Branches
 
-> 💡 Tip: If you’re unsure, just open an issue! We’d rather discuss early than waste your time.
+- `main` is the only long-running branch. It is the branch that releases are tagged on.
+- Create a short-lived branch from `main` for each change. Do not create long-running branches such as `develop`.
+- Name the branch `<type>/<short-description>`. The repository uses these types: `feature/`, `fix/`, `bugfix/`, `chore/`, `docs/`, `ci/`, `hotfix/` and `security/`. A branch for an issue may start with the issue number, for example `feature/185-short-description`.
 
-## 🌿 Branching Strategy
+## Commits
 
-- The **main branch** (`main`) is always working and deployable.
-- Create a **short-lived feature branch** from `main` for your work.
-- **Branch names** follow Conventional Commits style:
-  - `feat/user-profile`
-  - `fix/layer-loading`
-  - `docs/update-readme`
-- **Don’t use long-running branches** like `develop` — we keep it simple!
+Write a short summary line in the imperative, for example `Add init_storage command`. A [Conventional Commits](https://www.conventionalcommits.org/) prefix such as `fix(storage):` is accepted but not required, and nothing in the repository checks it. The changelog is written by hand for each release; see [Releases](releases.md).
 
-## ✍️ Commit Messages
+Never commit an `.env*` file other than the two `.example` templates. A pre-commit hook blocks it; install the hook once per clone:
 
-Use the [Conventional Commits](https://www.conventionalcommits.org/) format:
+```bash
+uv sync --group dev
+uv run pre-commit install
+```
 
-### Common types:
+## Pull requests
 
-- `feat:` — new feature
-- `fix:` — bug fix
-- `docs:` — documentation only
-- `chore:` — maintenance (deps, config, etc.)
-- `refactor:` — code cleanup, no behavior change
+- Target `main`.
+- Fill in the [pull request template](../../.github/PULL_REQUEST_TEMPLATE.md) and link the issue, for example `Closes #42`.
+- Keep the pull request small and focused.
+- The `CI` workflow runs on every pull request and must pass. It checks the commits for secrets, builds the production image, runs ruff and pytest, and smoke-tests the image.
+- A maintainer approves before the merge.
 
-✅ Good: `feat(auth): add Keycloak login`  
-❌ Avoid: `fixed stuff`, `update file`, `try again`
+## Example
 
-> Why? These messages help us auto-generate changelogs and decide version bumps!
-
-## 🔁 Pull Requests (PRs)
-
-- Target your PR to `main`.
-- Link to an issue if one exists (e.g., “Closes #42”).
-- Keep PRs small and focused — easier to review!
-- CI must pass, and a maintainer will approve before merging.
-
----
-
-## 🚀 Quick Example for First-Timers
-
-1. **Open an issue** (optional for small fixes):  
-   → Go to [Issues](../../issues) → “New issue” → describe your idea.
-
-2. **Clone & create your branch**:
+1. Clone the repository and create a branch:
 
    ```bash
-   git clone https://github.com/your-org/tosca-web-api.git
-   cd tosca-web-api
-   git checkout -b feat/add-language-toggle
+   git clone https://github.com/digitalcityscience/TOSCA-Backend.git
+   cd TOSCA-Backend
+   git submodule update --init --recursive
+   git checkout -b feature/add-language-toggle
    ```
 
-3. **Make changes, commit, push**:
+2. Make your change, run the tests ([Testing](testing.md)), then commit and push:
 
    ```bash
-   git add .
-   git commit -m "feat(ui): add language toggle in header"
-   git push origin feat/add-language-toggle
+   git add path/to/changed-file
+   git commit -m "Add language toggle to the admin header"
+   git push origin feature/add-language-toggle
    ```
 
-4. **Open a PR on GitHub** → done! 🎉
+3. Open a pull request on GitHub.
 
-We’re happy to help — don’t hesitate to ask!
+## Related
+
+- [Contributing](../../.github/CONTRIBUTING.md)
+- [Testing](testing.md)
+- [Releases](releases.md)
+- [Writing documentation](writing-docs.md)

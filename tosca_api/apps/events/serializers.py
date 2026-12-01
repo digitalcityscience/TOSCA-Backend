@@ -6,6 +6,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.contrib.gis.geos import GEOSGeometry, Polygon
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 from rest_framework_gis.serializers import GeoFeatureModelSerializer
 
@@ -93,6 +94,154 @@ EXCEPTION_TRIGGER_FIELDS = {
 }
 
 
+
+# =============================================================================
+# Schema descriptions shared by serializers and view parameters
+# =============================================================================
+
+POINT_SCHEMA = {
+    "type": "object",
+    "description": "GeoJSON Point. Coordinates are [longitude, latitude] in SRID 4326.",
+    "properties": {
+        "type": {"type": "string", "enum": ["Point"]},
+        "coordinates": {
+            "type": "array",
+            "items": {"type": "number"},
+            "minItems": 2,
+            "maxItems": 3,
+            "example": [13.41, 52.52],
+        },
+    },
+    "required": ["type", "coordinates"],
+}
+
+POLYGON_SCHEMA = {
+    "oneOf": [
+        {
+            "type": "object",
+            "description": "GeoJSON Polygon, one array of rings of [longitude, latitude] positions.",
+            "properties": {
+                "type": {"type": "string", "enum": ["Polygon"]},
+                "coordinates": {
+                    "type": "array",
+                    "items": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
+                },
+            },
+            "required": ["type", "coordinates"],
+        },
+        {
+            "type": "object",
+            "description": "GeoJSON MultiPolygon, an array of polygon coordinate arrays.",
+            "properties": {
+                "type": {"type": "string", "enum": ["MultiPolygon"]},
+                "coordinates": {
+                    "type": "array",
+                    "items": {
+                        "type": "array",
+                        "items": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
+                    },
+                },
+            },
+            "required": ["type", "coordinates"],
+        },
+    ],
+    "description": (
+        "GeoJSON Polygon or MultiPolygon in [longitude, latitude] order. "
+        "SRID 4326 is assumed when the geometry carries none."
+    ),
+}
+
+EDITORJS_SCHEMA = {
+    "type": "object",
+    "description": (
+        "Editor.js document: an object with a `blocks` array. Block types and "
+        "sanitizing follow the GeoStories API."
+    ),
+    "properties": {
+        "time": {"type": "integer", "description": "Editor.js save timestamp in milliseconds."},
+        "version": {"type": "string", "description": "Editor.js version string."},
+        "blocks": {
+            "type": "array",
+            "items": {"type": "object", "additionalProperties": True},
+            "description": "Ordered content blocks, each with a `type` and a `data` object.",
+        },
+    },
+}
+
+
+class GeoJSONPointField(serializers.JSONField):
+    """JSONField that documents its value as a GeoJSON Point (behaviour unchanged)."""
+
+
+extend_schema_field(POINT_SCHEMA)(GeoJSONPointField)
+
+
+class GeoJSONPolygonField(serializers.JSONField):
+    """JSONField that documents its value as a GeoJSON Polygon or MultiPolygon."""
+
+
+extend_schema_field(POLYGON_SCHEMA)(GeoJSONPolygonField)
+
+
+class EditorJSDocumentField(serializers.JSONField):
+    """JSONField that documents its value as an Editor.js document."""
+
+
+extend_schema_field(EDITORJS_SCHEMA)(EditorJSDocumentField)
+
+
+# Query-parameter and filter-body descriptions. Used as ``help_text`` on
+# BBoxSerializer and GeometryFilterSerializer and as OpenApiParameter
+# descriptions on the list and map operations.
+FILTER_HELP = {
+    "campaign_id": "Only events of this campaign (UUID).",
+    "event_type_id": "Only events of this event type (UUID).",
+    "dimension_id": (
+        "Only events with at least one term of this taxonomy dimension (UUID). "
+        "Takes one value. Combined with the other filters by AND."
+    ),
+    "term_id": (
+        "Only events assigned this taxonomy term (UUID). Takes one value. "
+        "Combined with the other filters by AND."
+    ),
+    "profile_key": (
+        "Only events whose event type has this profile key, for example `public_health`. "
+        "An empty value (`profile_key=`) selects events without a profile, including events "
+        "without an event type. Omit the parameter to apply no profile filter."
+    ),
+    "dimension_code": (
+        "Like `dimension_id`, by the stable dimension code, for example `field_of_action`. "
+        "Must not be empty when sent."
+    ),
+    "term_code": (
+        "Like `term_id`, by the stable term code, for example `sport_bewegung`. "
+        "Must not be empty when sent."
+    ),
+    "include_past": (
+        "When false (default), only events with `start_datetime` now or later are returned. "
+        "Set true to include events that already started."
+    ),
+    "start_after": "Only events with `start_datetime` at or after this ISO 8601 datetime.",
+    "start_before": "Only events with `start_datetime` at or before this ISO 8601 datetime.",
+    "status": (
+        "Event status. Defaults to `published` for every caller. Only organization members "
+        "and platform-exempt callers can list `draft` or `cancelled`; for everyone else the "
+        "value is forced to `published`."
+    ),
+    "visibility": (
+        "Filter on the event's own deprecated `visibility` field (`public` or `private`). "
+        "No default. Callers without organization scope are forced to `public`."
+    ),
+    "bbox": (
+        "Bounding box `min_lon,min_lat,max_lon,max_lat` (longitude -180 to 180, latitude "
+        "-90 to 90, minimum below maximum). Limits `spatial_events` to features inside the "
+        "box. Online, by_arrangement and home_visit events are never removed by it. "
+        "Accepted by the map endpoint only."
+    ),
+    "geometry": POLYGON_SCHEMA["description"]
+    + " Online, by_arrangement and home_visit events match every polygon.",
+}
+
 # =============================================================================
 # Nested Serializers
 # =============================================================================
@@ -101,8 +250,12 @@ EXCEPTION_TRIGGER_FIELDS = {
 PROFILE_KEY_PUBLIC_HEALTH = "public_health"
 
 
+@extend_schema_serializer(component_name="PublicHealthProfile")
 class PublicHealthProfileSerializer(serializers.ModelSerializer):
-    """Typed profile payload for events with event_type.profile_key='public_health'."""
+    """Typed profile block for events whose event type has profile_key `public_health`.
+
+    It is the only profile block the API reads and writes.
+    """
 
     class Meta:
         model = PublicHealthEventProfile
@@ -117,6 +270,26 @@ class PublicHealthProfileSerializer(serializers.ModelSerializer):
             "insurance_eligible",
             "referral_required",
         ]
+        extra_kwargs = {
+            "target_age_note": {"help_text": "Free-text age note for the target group, up to 120 characters."},
+            "registration": {
+                "help_text": "Registration need: `required`, `not_required`, `by_arrangement`, or an empty string when unset."
+            },
+            "short_notice_possible": {"help_text": "True when joining at short notice is possible."},
+            "cost_amount_eur": {
+                "help_text": "Regular price in euros as a decimal string, or null for none. Must not be negative."
+            },
+            "reduced_amount_eur": {
+                "help_text": (
+                    "Reduced price in euros as a decimal string, or null. Must not be negative and "
+                    "must not exceed `cost_amount_eur` when both are set."
+                )
+            },
+            "subsidy_program": {"help_text": "Name of a subsidy program, up to 255 characters."},
+            "transit_note": {"help_text": "How to get there by public transport, up to 255 characters."},
+            "insurance_eligible": {"help_text": "True when health insurance may cover the cost."},
+            "referral_required": {"help_text": "True when a medical referral is required."},
+        }
 
     def validate(self, attrs):
         cost = attrs.get("cost_amount_eur")
@@ -145,13 +318,24 @@ def _profile_key_for_event_type(event_type) -> str:
 class EventFeatureLinkSerializer(serializers.ModelSerializer):
     """Outgoing FeatureLink with target type hydrated for navigation."""
 
-    target_type = serializers.SerializerMethodField()
+    target_type = serializers.SerializerMethodField(
+        help_text="Kind of the linked resource: `geostory`, `event` or `geofeedback`."
+    )
 
     class Meta:
         model = FeatureLink
         fields = ["id", "target_content_type", "target_object_id", "target_type", "link_type"]
         read_only_fields = fields
+        extra_kwargs = {
+            "id": {"help_text": "Feature link UUID."},
+            "target_content_type": {"help_text": "Numeric content type id of the linked resource."},
+            "target_object_id": {
+                "help_text": "UUID of the linked resource. Resolve it with the endpoint for `target_type`."
+            },
+            "link_type": {"help_text": "Relation to the target: `direct`, `read_more` or `action`."},
+        }
 
+    @extend_schema_field({"type": "string", "enum": ["geostory", "event", "geofeedback"]})
     def get_target_type(self, obj) -> str:
         return obj.target_content_type.model
 
@@ -163,23 +347,36 @@ class EventLayerSerializer(serializers.ModelSerializer):
     Embeds the canonical Layer summary plus per-event display_order.
     """
 
-    layer = LayerSummarySerializer(read_only=True)
+    layer = LayerSummarySerializer(read_only=True, help_text="Summary of the catalog layer.")
 
     class Meta:
         model = EventLayer
         fields = ["layer", "display_order"]
         read_only_fields = fields
+        extra_kwargs = {
+            "display_order": {"help_text": "Zero-based position of the layer; layers are listed in this order."}
+        }
 
 
 class EventTypeRegistrySerializer(serializers.ModelSerializer):
     """Public event-type registry payload for frontend filter/bootstrap state."""
 
-    profile_key = serializers.SerializerMethodField()
+    profile_key = serializers.SerializerMethodField(
+        help_text="Profile key of the type, for example `public_health`. Empty string for core types."
+    )
 
     class Meta:
         model = EventType
         fields = ["id", "code", "label", "profile_mode", "profile_key"]
         read_only_fields = fields
+        extra_kwargs = {
+            "id": {"help_text": "Event type UUID. Matches `event_type` in event payloads."},
+            "code": {"help_text": "Unique stable code."},
+            "label": {"help_text": "Display text."},
+            "profile_mode": {
+                "help_text": "`core` for types without a profile, `extension` for types with a typed profile."
+            },
+        }
 
     def get_profile_key(self, obj) -> str:
         return obj.profile_key or ""
@@ -188,23 +385,102 @@ class EventTypeRegistrySerializer(serializers.ModelSerializer):
 class EventTaxonomyTermRegistrySerializer(serializers.ModelSerializer):
     """Public taxonomy term payload for frontend filters."""
 
-    parent_id = serializers.UUIDField(read_only=True, allow_null=True)
+    parent_id = serializers.UUIDField(
+        read_only=True,
+        allow_null=True,
+        help_text="UUID of the parent term for nested terms, otherwise null.",
+    )
 
     class Meta:
         model = TaxonomyTerm
         fields = ["id", "code", "label", "parent_id", "is_active"]
         read_only_fields = fields
+        extra_kwargs = {
+            "id": {"help_text": "Term UUID."},
+            "code": {"help_text": "Stable term code, identical across installations."},
+            "label": {"help_text": "Display text."},
+            "is_active": {"help_text": "Always true here; inactive terms are left out of the registry."},
+        }
 
 
 class EventTaxonomyDimensionRegistrySerializer(serializers.ModelSerializer):
     """Public taxonomy dimension payload with active terms."""
 
-    terms = EventTaxonomyTermRegistrySerializer(many=True, read_only=True)
+    terms = EventTaxonomyTermRegistrySerializer(
+        many=True,
+        read_only=True,
+        help_text="Active terms of the dimension, ordered by parent, sort order, then label.",
+    )
 
     class Meta:
         model = TaxonomyDimension
         fields = ["id", "code", "label", "selection_mode", "terms"]
         read_only_fields = fields
+        extra_kwargs = {
+            "id": {"help_text": "Dimension UUID."},
+            "code": {"help_text": "Stable dimension code, identical across installations."},
+            "label": {"help_text": "Display text."},
+            "selection_mode": {
+                "help_text": "`single` allows one term per event in this dimension, `multiple` allows several."
+            },
+        }
+
+
+class EventTaxonomyRegistrySerializer(serializers.Serializer):
+    """Body of the taxonomy registry response."""
+
+    profile_key = serializers.CharField(
+        help_text="The requested `profile_key`, trimmed. Empty string when omitted.",
+        allow_blank=True,
+    )
+    dimensions = EventTaxonomyDimensionRegistrySerializer(
+        many=True,
+        help_text=(
+            "Active dimensions: the global ones (empty profile key) plus those of the requested "
+            "profile, ordered by sort order then label."
+        ),
+    )
+
+
+class CompactTermSerializer(serializers.Serializer):
+    code = serializers.CharField(help_text="Stable term code.")
+    label = serializers.CharField(help_text="Display text.")
+
+
+class CompactTaxonomyAssignmentSerializer(serializers.Serializer):
+    """Taxonomy chip used in list, map and within items."""
+
+    dimension_code = serializers.CharField(help_text="Stable dimension code.")
+    dimension_label = serializers.CharField(help_text="Dimension display text.")
+    terms = CompactTermSerializer(many=True, help_text="Assigned terms of this dimension.")
+
+
+class SeriesOccurrenceRefSerializer(serializers.Serializer):
+    id = serializers.UUIDField(help_text="Event UUID of the neighbouring occurrence.")
+    start_datetime = serializers.DateTimeField(help_text="Start of the neighbouring occurrence.")
+
+
+class EventSeriesNavigationSerializer(serializers.Serializer):
+    """Series block of an event detail: position in the series and neighbours."""
+
+    id = serializers.UUIDField(help_text="Series UUID. The full schedule is at GET /api/v1/event-series/{id}/.")
+    name = serializers.CharField(help_text="Series name; may be empty.")
+    occurrence_index = serializers.IntegerField(
+        allow_null=True, help_text="Position of this event in the series."
+    )
+    total_occurrences = serializers.IntegerField(help_text="Number of events in the series.")
+    is_exception = serializers.BooleanField(
+        help_text="True when the event was edited away from the series template."
+    )
+    original_start_datetime = serializers.DateTimeField(
+        allow_null=True, help_text="Start before the event was moved, or null."
+    )
+    previous_occurrence = SeriesOccurrenceRefSerializer(
+        allow_null=True, help_text="Previous occurrence, or null at the start of the series."
+    )
+    next_occurrence = SeriesOccurrenceRefSerializer(
+        allow_null=True, help_text="Next occurrence, or null at the end of the series."
+    )
 
 
 def _compact_taxonomy_assignments(obj) -> list[dict]:
@@ -229,9 +505,117 @@ def _compact_taxonomy_assignments(obj) -> list[dict]:
     ]
 
 
+class TaxonomyAssignmentSerializer(serializers.Serializer):
+    """Single grouped taxonomy assignment entry (write shape)."""
+
+    dimension_id = serializers.UUIDField(
+        help_text=(
+            "Taxonomy dimension UUID. Must be active, appear once per payload, and have an empty "
+            "profile key or the event type's own profile key."
+        )
+    )
+    term_ids = serializers.ListField(
+        child=serializers.UUIDField(),
+        allow_empty=False,
+        help_text=(
+            "UUIDs of active terms of that dimension. A dimension with selection mode `single` "
+            "allows one term."
+        ),
+    )
+
+
+class TaxonomyAssignmentReadTermSerializer(serializers.Serializer):
+    """Hydrated taxonomy term payload for read responses."""
+
+    id = serializers.UUIDField(help_text="Term UUID.")
+    code = serializers.CharField(help_text="Stable term code.")
+    label = serializers.CharField(help_text="Display text.")
+    parent_id = serializers.UUIDField(allow_null=True, help_text="Parent term UUID, or null.")
+    is_active = serializers.BooleanField(help_text="Whether the term is active.")
+
+
+class TaxonomyAssignmentReadSerializer(serializers.Serializer):
+    """Grouped taxonomy assignment payload for read responses."""
+
+    dimension_id = serializers.UUIDField(help_text="Dimension UUID.")
+    dimension_code = serializers.CharField(help_text="Stable dimension code.")
+    dimension_label = serializers.CharField(help_text="Dimension display text.")
+    selection_mode = serializers.CharField(help_text="`single` or `multiple`.")
+    profile_key = serializers.CharField(
+        allow_blank=True,
+        help_text="Empty string for dimensions open to every event, else the profile the dimension belongs to.",
+    )
+    term_ids = serializers.ListField(child=serializers.UUIDField(), help_text="UUIDs of the assigned terms.")
+    terms = TaxonomyAssignmentReadTermSerializer(many=True, help_text="The assigned terms.")
+
+
 # =============================================================================
 # Event Serializers
 # =============================================================================
+
+_EVENT_HELP = {
+    "id": "Event UUID.",
+    "title": "Event title, up to 255 characters.",
+    "summary": "Short teaser shown on cards, up to 100 characters. Required when status is `published`.",
+    "campaign": (
+        "UUID of the campaign the event belongs to. On write it must belong to the caller's organization."
+    ),
+    "event_type": (
+        "UUID of the event type (see GET /api/v1/event-types/), or null. Its profile key decides "
+        "which profile block and which taxonomy dimensions apply."
+    ),
+    "start_datetime": "Start, ISO 8601. Required for every event, including by_arrangement and home_visit.",
+    "end_datetime": "End, ISO 8601. Must not be before `start_datetime`.",
+    "location_mode": (
+        "How the event is delivered. `physical` and `hybrid` require `location`; `online` and "
+        "`hybrid` require `online_url` or `online_platform`; `online`, `by_arrangement` and "
+        "`home_visit` must have `location` null."
+    ),
+    "location": "GeoJSON Point [longitude, latitude] in SRID 4326, or null for modes without a location.",
+    "venue_address": "Street address of the venue, up to 512 characters.",
+    "district": "District or neighborhood, free text up to 120 characters.",
+    "online_url": "Link to join online. Not the page with more information, which is `external_url`.",
+    "online_platform": "Name of the online platform, up to 255 characters.",
+    "access_notes": "Free text on access: the registration flow for by_arrangement, the served area for home_visit.",
+    "provider_name": "Name of the offering organization, up to 255 characters.",
+    "provider_address": "Address of the offering organization, up to 512 characters.",
+    "provider_phone": "Provider phone, up to 50 characters. One provider contact is required to publish.",
+    "provider_email": "Provider email. One provider contact is required to publish.",
+    "provider_social": "Provider social media handle or link, up to 512 characters. One provider contact is required to publish.",
+    "provider_url": "Provider website. One provider contact is required to publish.",
+    "language": "Languages of the event: any of `de`, `en`, `tr`, `ar`, `ru`, `fr`, `es`, `uk`, `fa`, `pl`, `other`.",
+    "language_note": "Free text up to 255 characters. Allowed only when `language` contains `other`.",
+    "lead_name": "Instructor or speaker, up to 120 characters.",
+    "external_url": "Page with more detail or registration. Not the live-meeting link, which is `online_url`.",
+    "series": "UUID of the event series the event belongs to, or null for a standalone event.",
+    "occurrence_index": "Position of the event within its series, or null.",
+    "is_exception": (
+        "True when the event was edited away from its series template. Set automatically when a "
+        "series-bound event is edited so that it differs from the template."
+    ),
+    "original_start_datetime": "Start before the event was moved away from its series schedule, or null.",
+    "status": (
+        "`draft` (default), `published` or `cancelled`. Publishing requires a summary and one "
+        "provider contact."
+    ),
+    "visibility": (
+        "Deprecated and read-only: the API ignores it on write and a new event gets `public`. "
+        "Use `effective_visibility`."
+    ),
+    "effective_visibility": "The owning campaign's visibility (`public` or `private`), for display.",
+    "organizer": "Numeric id of the user who created the event. Set from the token on create.",
+    "content_override": (
+        "The event's own Editor.js document, or null to inherit the series `default_content`. "
+        "An empty document suppresses inherited content."
+    ),
+    "created_at": "Creation time.",
+    "updated_at": "Last update time.",
+}
+
+
+def _event_help(names) -> dict:
+    """extra_kwargs help_text for model-derived fields (declared fields carry their own)."""
+    return {name: {"help_text": _EVENT_HELP[name]} for name in names if name in _EVENT_HELP}
 
 
 class EventListSerializer(serializers.ModelSerializer):
@@ -240,12 +624,28 @@ class EventListSerializer(serializers.ModelSerializer):
     Used when no spatial filtering is applied.
     """
 
-    series_id = serializers.UUIDField(source="series.id", read_only=True, allow_null=True)
-    series_name = serializers.CharField(source="series.name", read_only=True, default="")
-    total_occurrences = serializers.SerializerMethodField()
-    profile_key = serializers.SerializerMethodField()
-    taxonomy_assignments = serializers.SerializerMethodField()
-    effective_visibility = serializers.CharField(read_only=True)
+    series_id = serializers.UUIDField(
+        source="series.id",
+        read_only=True,
+        allow_null=True,
+        help_text="Series UUID, or null for a standalone event.",
+    )
+    series_name = serializers.CharField(
+        source="series.name",
+        read_only=True,
+        default="",
+        help_text="Series name; empty string for a standalone event.",
+    )
+    total_occurrences = serializers.SerializerMethodField(
+        help_text="Number of events in the series, or null for a standalone event."
+    )
+    profile_key = serializers.SerializerMethodField(
+        help_text="Profile key of the event type, or an empty string when the event has no profile."
+    )
+    taxonomy_assignments = serializers.SerializerMethodField(
+        help_text="Compact taxonomy chips: dimension and term codes and labels, without ids."
+    )
+    effective_visibility = serializers.CharField(read_only=True, help_text=_EVENT_HELP["effective_visibility"])
 
     class Meta:
         model = Event
@@ -271,10 +671,12 @@ class EventListSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = fields
+        extra_kwargs = _event_help(fields)
 
     def get_profile_key(self, obj) -> str:
         return _profile_key_for_event_type(obj.event_type)
 
+    @extend_schema_field(CompactTaxonomyAssignmentSerializer(many=True))
     def get_taxonomy_assignments(self, obj) -> list[dict]:
         return _compact_taxonomy_assignments(obj)
 
@@ -293,15 +695,38 @@ class EventDetailSerializer(serializers.ModelSerializer):
     Includes effective feature-owned content and layers.
     """
 
-    content = serializers.SerializerMethodField()
-    content_source = serializers.CharField(read_only=True)
-    layers = serializers.SerializerMethodField()
-    taxonomy_assignments = serializers.SerializerMethodField()
-    series = serializers.SerializerMethodField()
-    feature_links = serializers.SerializerMethodField()
-    profile_key = serializers.SerializerMethodField()
-    profile = serializers.SerializerMethodField()
-    effective_visibility = serializers.CharField(read_only=True)
+    content = serializers.SerializerMethodField(
+        help_text=(
+            "The effective Editor.js document: `content_override` if set, else the series "
+            "`default_content`, else an empty document."
+        )
+    )
+    content_source = serializers.CharField(
+        read_only=True,
+        help_text="Where `content` comes from: `event`, `series` or `empty`.",
+    )
+    layers = serializers.SerializerMethodField(
+        help_text="Catalog layers shown with the event, ordered by `display_order`."
+    )
+    taxonomy_assignments = serializers.SerializerMethodField(
+        help_text="Taxonomy assignments grouped by dimension, in dimension sort order."
+    )
+    series = serializers.SerializerMethodField(
+        help_text="Series position and neighbouring occurrences, or null for a standalone event."
+    )
+    feature_links = serializers.SerializerMethodField(
+        help_text="Outgoing links to other resources: ids and target types only."
+    )
+    profile_key = serializers.SerializerMethodField(
+        help_text="Profile key of the event type, or an empty string when the event has no profile."
+    )
+    profile = serializers.SerializerMethodField(
+        help_text=(
+            "Typed profile block. Present only when `profile_key` is `public_health` and the "
+            "event has a profile, otherwise null."
+        )
+    )
+    effective_visibility = serializers.CharField(read_only=True, help_text=_EVENT_HELP["effective_visibility"])
 
     class Meta:
         model = Event
@@ -347,10 +772,12 @@ class EventDetailSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = fields
+        extra_kwargs = _event_help(fields)
 
     def get_profile_key(self, obj) -> str:
         return _profile_key_for_event_type(obj.event_type)
 
+    @extend_schema_field(PublicHealthProfileSerializer(allow_null=True))
     def get_profile(self, obj):
         profile_key = _profile_key_for_event_type(obj.event_type)
         if profile_key == PROFILE_KEY_PUBLIC_HEALTH:
@@ -361,9 +788,11 @@ class EventDetailSerializer(serializers.ModelSerializer):
             return PublicHealthProfileSerializer(profile).data
         return None
 
+    @extend_schema_field(EventSeriesNavigationSerializer(allow_null=True))
     def get_series(self, obj):
         return resolve_series_navigation(obj)
 
+    @extend_schema_field(EventFeatureLinkSerializer(many=True))
     def get_feature_links(self, obj) -> list:
         event_ct = ContentType.objects.get_for_model(Event)
         links = FeatureLink.objects.filter(
@@ -372,15 +801,18 @@ class EventDetailSerializer(serializers.ModelSerializer):
         ).select_related("target_content_type")
         return EventFeatureLinkSerializer(links, many=True).data
 
+    @extend_schema_field(EventLayerSerializer(many=True))
     def get_layers(self, obj) -> list:
         """Return layers ordered by display_order with full Layer summary."""
         through_qs = EventLayer.objects.filter(event=obj).select_related("layer__workspace")
         return EventLayerSerializer(through_qs, many=True).data
 
+    @extend_schema_field(EDITORJS_SCHEMA)
     def get_content(self, obj) -> dict:
         """Return the effective event or inherited series content."""
         return obj.effective_content
 
+    @extend_schema_field(TaxonomyAssignmentReadSerializer(many=True))
     def get_taxonomy_assignments(self, obj):
         assignments = get_event_taxonomy_assignments(obj)
         return TaxonomyAssignmentReadSerializer(assignments, many=True).data
@@ -392,12 +824,28 @@ class EventGeoSerializer(GeoFeatureModelSerializer):
     Returns events as GeoJSON FeatureCollection.
     """
 
-    series_id = serializers.UUIDField(source="series.id", read_only=True, allow_null=True)
-    series_name = serializers.CharField(source="series.name", read_only=True, default="")
-    total_occurrences = serializers.SerializerMethodField()
-    profile_key = serializers.SerializerMethodField()
-    taxonomy_assignments = serializers.SerializerMethodField()
-    effective_visibility = serializers.CharField(read_only=True)
+    series_id = serializers.UUIDField(
+        source="series.id",
+        read_only=True,
+        allow_null=True,
+        help_text="Series UUID, or null for a standalone event.",
+    )
+    series_name = serializers.CharField(
+        source="series.name",
+        read_only=True,
+        default="",
+        help_text="Series name; empty string for a standalone event.",
+    )
+    total_occurrences = serializers.SerializerMethodField(
+        help_text="Number of events in the series, or null for a standalone event."
+    )
+    profile_key = serializers.SerializerMethodField(
+        help_text="Profile key of the event type, or an empty string when the event has no profile."
+    )
+    taxonomy_assignments = serializers.SerializerMethodField(
+        help_text="Compact taxonomy chips: dimension and term codes and labels, without ids."
+    )
+    effective_visibility = serializers.CharField(read_only=True, help_text=_EVENT_HELP["effective_visibility"])
 
     class Meta:
         model = Event
@@ -423,10 +871,12 @@ class EventGeoSerializer(GeoFeatureModelSerializer):
             "taxonomy_assignments",
         ]
         read_only_fields = fields
+        extra_kwargs = _event_help(fields)
 
     def get_profile_key(self, obj) -> str:
         return _profile_key_for_event_type(obj.event_type)
 
+    @extend_schema_field(CompactTaxonomyAssignmentSerializer(many=True))
     def get_taxonomy_assignments(self, obj) -> list[dict]:
         return _compact_taxonomy_assignments(obj)
 
@@ -442,12 +892,28 @@ class EventGeoSerializer(GeoFeatureModelSerializer):
 class EventMapOnlineSerializer(serializers.ModelSerializer):
     """Serializer for online events returned in the dedicated map endpoint."""
 
-    series_id = serializers.UUIDField(source="series.id", read_only=True, allow_null=True)
-    series_name = serializers.CharField(source="series.name", read_only=True, default="")
-    total_occurrences = serializers.SerializerMethodField()
-    profile_key = serializers.SerializerMethodField()
-    taxonomy_assignments = serializers.SerializerMethodField()
-    effective_visibility = serializers.CharField(read_only=True)
+    series_id = serializers.UUIDField(
+        source="series.id",
+        read_only=True,
+        allow_null=True,
+        help_text="Series UUID, or null for a standalone event.",
+    )
+    series_name = serializers.CharField(
+        source="series.name",
+        read_only=True,
+        default="",
+        help_text="Series name; empty string for a standalone event.",
+    )
+    total_occurrences = serializers.SerializerMethodField(
+        help_text="Number of events in the series, or null for a standalone event."
+    )
+    profile_key = serializers.SerializerMethodField(
+        help_text="Profile key of the event type, or an empty string when the event has no profile."
+    )
+    taxonomy_assignments = serializers.SerializerMethodField(
+        help_text="Compact taxonomy chips: dimension and term codes and labels, without ids."
+    )
+    effective_visibility = serializers.CharField(read_only=True, help_text=_EVENT_HELP["effective_visibility"])
 
     class Meta:
         model = Event
@@ -474,10 +940,12 @@ class EventMapOnlineSerializer(serializers.ModelSerializer):
             "taxonomy_assignments",
         ]
         read_only_fields = fields
+        extra_kwargs = _event_help(fields)
 
     def get_profile_key(self, obj) -> str:
         return _profile_key_for_event_type(obj.event_type)
 
+    @extend_schema_field(CompactTaxonomyAssignmentSerializer(many=True))
     def get_taxonomy_assignments(self, obj) -> list[dict]:
         return _compact_taxonomy_assignments(obj)
 
@@ -488,38 +956,6 @@ class EventMapOnlineSerializer(serializers.ModelSerializer):
         if annotated is not None:
             return annotated
         return obj.series.events.count() if obj.series_id else None
-
-
-class TaxonomyAssignmentSerializer(serializers.Serializer):
-    """Single grouped taxonomy assignment entry."""
-
-    dimension_id = serializers.UUIDField()
-    term_ids = serializers.ListField(
-        child=serializers.UUIDField(),
-        allow_empty=False,
-    )
-
-
-class TaxonomyAssignmentReadTermSerializer(serializers.Serializer):
-    """Hydrated taxonomy term payload for read responses."""
-
-    id = serializers.UUIDField()
-    code = serializers.CharField()
-    label = serializers.CharField()
-    parent_id = serializers.UUIDField(allow_null=True)
-    is_active = serializers.BooleanField()
-
-
-class TaxonomyAssignmentReadSerializer(serializers.Serializer):
-    """Grouped taxonomy assignment payload for read responses."""
-
-    dimension_id = serializers.UUIDField()
-    dimension_code = serializers.CharField()
-    dimension_label = serializers.CharField()
-    selection_mode = serializers.CharField()
-    profile_key = serializers.CharField(allow_blank=True)
-    term_ids = serializers.ListField(child=serializers.UUIDField())
-    terms = TaxonomyAssignmentReadTermSerializer(many=True)
 
 
 class TaxonomyAssignmentResolutionMixin:
@@ -546,23 +982,85 @@ class TaxonomyAssignmentResolutionMixin:
                 EventTerm.objects.create(event=event, term=term)
 
 
+class EventFeatureCollectionSerializer(serializers.Serializer):
+    """GeoJSON FeatureCollection of events (schema description only)."""
+
+    type = serializers.ChoiceField(choices=["FeatureCollection"], help_text="Always `FeatureCollection`.")
+    features = EventGeoSerializer(
+        many=True,
+        help_text=(
+            "One feature per event, ordered by `start_datetime`. Events without a location "
+            "(online, by_arrangement, home_visit) have `geometry: null`."
+        ),
+    )
+
+
+class EventMapResponseSerializer(serializers.Serializer):
+    """Body of the map response (schema description only)."""
+
+    spatial_events = EventFeatureCollectionSerializer(
+        help_text=(
+            "FeatureCollection of events with location mode `physical` or `hybrid` that have a "
+            "location. With `bbox`, only features inside the box."
+        )
+    )
+    online_events = EventMapOnlineSerializer(
+        many=True,
+        help_text=(
+            "Events with location mode `online`, `by_arrangement` or `home_visit`. The `bbox` "
+            "never removes any of them."
+        ),
+    )
+
+
+class ProfilePayloadField(serializers.DictField):
+    """DictField that documents its value as the typed profile block (behaviour unchanged)."""
+
+
+extend_schema_field(PublicHealthProfileSerializer)(ProfilePayloadField)
+
+
 class EventWriteSerializer(TaxonomyAssignmentResolutionMixin, serializers.ModelSerializer):
-    """Serializer for creating/updating events."""
+    """Create or update an event.
+
+    Business rules that span fields: location mode requirements, the publish-time requirements
+    (summary and one provider contact, only when status is `published`), `language_note` only
+    with language `other`, taxonomy assignment rules, and `profile` only for event types with
+    profile key `public_health`.
+    """
 
     taxonomy_assignments = TaxonomyAssignmentSerializer(
         many=True,
         required=False,
         write_only=True,
+        help_text=(
+            "Taxonomy assignments as `{dimension_id, term_ids[]}`. Omitted on PATCH leaves the "
+            "assignments unchanged; an empty list clears them."
+        ),
     )
-    layers = LayerUUIDListField(required=False, write_only=True)
-    profile = serializers.DictField(required=False, write_only=True)
+    layers = LayerUUIDListField(
+        required=False,
+        write_only=True,
+        help_text=(
+            "Layer UUIDs, in display order (list order becomes `display_order`). Each layer must "
+            "be public and published. Replaces the current layers."
+        ),
+    )
+    profile = ProfilePayloadField(
+        required=False,
+        write_only=True,
+        help_text=(
+            "Typed profile block. Accepted only when the event type's profile key is "
+            "`public_health`."
+        ),
+    )
     # Deprecated (epic-11 §3.2): visibility is no longer writable via the
     # API -- Campaign.visibility is the sole authority. Declared explicitly
     # (rather than left to the ModelSerializer default, which would make it
     # writable) and ignored on write; see effective_visibility for the
     # value clients should actually use.
-    visibility = serializers.CharField(read_only=True)
-    effective_visibility = serializers.CharField(read_only=True)
+    visibility = serializers.CharField(read_only=True, help_text=_EVENT_HELP["visibility"])
+    effective_visibility = serializers.CharField(read_only=True, help_text=_EVENT_HELP["effective_visibility"])
 
     def validate_content_override(self, value):
         if value is None:
@@ -613,6 +1111,7 @@ class EventWriteSerializer(TaxonomyAssignmentResolutionMixin, serializers.ModelS
             "profile",
         ]
         read_only_fields = ["id", "organizer"]
+        extra_kwargs = _event_help(fields)
 
     def validate(self, attrs):
         """Invoke model clean() to ensure DB constraints surface as API 400s."""
@@ -780,21 +1279,38 @@ class EventWriteSerializer(TaxonomyAssignmentResolutionMixin, serializers.ModelS
 class EventSeriesOccurrenceSerializer(serializers.Serializer):
     """Occurrence payload used by preview and write responses."""
 
-    id = serializers.UUIDField(required=False)
-    occurrence_index = serializers.IntegerField()
-    occurrence_date = serializers.DateField(required=False)
-    is_exception = serializers.BooleanField(required=False)
-    start_datetime = serializers.DateTimeField()
-    end_datetime = serializers.DateTimeField()
-    original_start_datetime = serializers.DateTimeField()
-    title = serializers.CharField(required=False)
+    id = serializers.UUIDField(required=False, help_text="Event UUID. Absent in previews.")
+    occurrence_index = serializers.IntegerField(help_text="Position of the occurrence in the series.")
+    occurrence_date = serializers.DateField(required=False, help_text="Date of the occurrence.")
+    is_exception = serializers.BooleanField(
+        required=False, help_text="True when the occurrence was edited away from the series template."
+    )
+    start_datetime = serializers.DateTimeField(help_text="Start of the occurrence.")
+    end_datetime = serializers.DateTimeField(help_text="End of the occurrence.")
+    original_start_datetime = serializers.DateTimeField(
+        help_text="Start according to the series schedule, before any move."
+    )
+    title = serializers.CharField(required=False, help_text="Occurrence title.")
+
+
+class EventSeriesPreviewResponseSerializer(serializers.Serializer):
+    """Body of the series preview response (schema description only)."""
+
+    occurrences = EventSeriesOccurrenceSerializer(
+        many=True,
+        help_text="Occurrences the payload would create, in schedule order. They have no `id`.",
+    )
 
 
 class EventSeriesResponseSerializer(serializers.ModelSerializer):
     """Response serializer for event-series create and update operations."""
 
-    occurrences = serializers.SerializerMethodField()
-    taxonomy_assignments = serializers.SerializerMethodField()
+    occurrences = serializers.SerializerMethodField(
+        help_text="Occurrences of the series in schedule order."
+    )
+    taxonomy_assignments = serializers.SerializerMethodField(
+        help_text="Taxonomy assignments of the series' base occurrence, grouped by dimension."
+    )
 
     class Meta:
         model = EventSeries
@@ -817,11 +1333,33 @@ class EventSeriesResponseSerializer(serializers.ModelSerializer):
             "occurrences",
         ]
         read_only_fields = fields
+        extra_kwargs = {
+            "id": {"help_text": "Series UUID."},
+            "campaign": {"help_text": "UUID of the campaign of the series."},
+            "event_type": {"help_text": "UUID of the event type of the series, or null."},
+            "name": {"help_text": "Series name, up to 255 characters."},
+            "default_content": {
+                "help_text": "Editor.js document inherited by occurrences without a `content_override`."
+            },
+            "series_mode": {
+                "help_text": "`manual_batch` (explicit dates) or `recurring` (generated from a recurrence rule)."
+            },
+            "recurrence_type": {"help_text": "`daily`, `weekly` or `monthly`; empty for manual_batch."},
+            "start_date": {"help_text": "First date of the series."},
+            "end_date": {"help_text": "Last date of a recurring series, or null."},
+            "occurrence_count": {"help_text": "Number of occurrences for a counted recurring series, or null."},
+            "interval": {"help_text": "Step of the recurrence, for example 2 for every second week."},
+            "start_time": {"help_text": "Local start time of each occurrence."},
+            "end_time": {"help_text": "Local end time of each occurrence."},
+            "timezone": {"help_text": "IANA time zone name the times are interpreted in."},
+        }
 
+    @extend_schema_field(EventSeriesOccurrenceSerializer(many=True))
     def get_occurrences(self, obj):
         occurrences = getattr(obj, "_response_occurrences", [])
         return EventSeriesOccurrenceSerializer(occurrences, many=True).data
 
+    @extend_schema_field(TaxonomyAssignmentReadSerializer(many=True))
     def get_taxonomy_assignments(self, obj):
         base_event = get_base_template_event(obj)
         if base_event is None:
@@ -831,98 +1369,193 @@ class EventSeriesResponseSerializer(serializers.ModelSerializer):
 
 
 class EventSeriesWriteSerializer(TaxonomyAssignmentResolutionMixin, serializers.Serializer):
-    """Validate preview/create/update payloads for event series generation."""
+    """Validate preview, create and update payloads for event series generation.
+
+    A series is a recurrence definition plus an event template. `campaign`, `event_type`,
+    `series_mode`, `start_date`, `start_time`, `end_time`, `timezone`, `title` and
+    `location_mode` are required when the series is created (on update the stored values are
+    used). The campaign and event type cannot change once occurrences exist. A definition that
+    yields no occurrences is rejected. Template fields are validated like the same fields of an
+    event, including the location mode and publish rules.
+    """
 
     taxonomy_assignments = TaxonomyAssignmentSerializer(
         many=True,
         required=False,
         write_only=True,
+        help_text="Taxonomy assignments applied to every occurrence, as on an event.",
     )
 
     campaign = serializers.PrimaryKeyRelatedField(
         queryset=EventSeries._meta.get_field("campaign").remote_field.model.objects.all(),
         required=False,
+        help_text="Campaign UUID. Must belong to the caller's organization. Cannot change after occurrences exist.",
     )
     event_type = serializers.PrimaryKeyRelatedField(
         queryset=EventType.objects.all(),
         required=False,
+        help_text="Event type UUID. Cannot change after occurrences exist.",
     )
-    name = serializers.CharField(required=False, allow_blank=True, allow_null=False)
-    default_content = serializers.JSONField(
+    name = serializers.CharField(
+        required=False, allow_blank=True, allow_null=False, help_text="Series name."
+    )
+    default_content = EditorJSDocumentField(
         required=False,
+        help_text="Editor.js document inherited by occurrences without a `content_override`.",
     )
     series_mode = serializers.ChoiceField(
         choices=EventSeries.SeriesMode.choices,
         required=False,
+        help_text=(
+            "`manual_batch` takes the dates from `explicit_dates`; `recurring` generates them "
+            "from the recurrence fields."
+        ),
     )
     recurrence_type = serializers.ChoiceField(
         choices=EventSeries.RecurrenceType.choices,
         required=False,
         allow_blank=True,
+        help_text="Recurrence unit for a recurring series: `daily`, `weekly` or `monthly`.",
     )
-    start_date = serializers.DateField(required=False)
-    end_date = serializers.DateField(required=False, allow_null=True)
-    occurrence_count = serializers.IntegerField(required=False, allow_null=True, min_value=1)
-    interval = serializers.IntegerField(required=False, min_value=1)
-    start_time = serializers.TimeField(required=False)
-    end_time = serializers.TimeField(required=False)
-    timezone = serializers.CharField(required=False, allow_blank=False)
+    start_date = serializers.DateField(required=False, help_text="First date of the series.")
+    end_date = serializers.DateField(
+        required=False, allow_null=True, help_text="Last date of a recurring series. Alternative to `occurrence_count`."
+    )
+    occurrence_count = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        min_value=1,
+        help_text="Number of occurrences of a recurring series. Alternative to `end_date`.",
+    )
+    interval = serializers.IntegerField(
+        required=False, min_value=1, help_text="Step of the recurrence, for example 2 for every second week."
+    )
+    start_time = serializers.TimeField(required=False, help_text="Local start time of each occurrence.")
+    end_time = serializers.TimeField(required=False, help_text="Local end time of each occurrence.")
+    timezone = serializers.CharField(
+        required=False,
+        allow_blank=False,
+        help_text="IANA time zone name, for example `Europe/Berlin`. An unknown name is a 400.",
+    )
     monthly_rule_type = serializers.ChoiceField(
         choices=EventSeries.MonthlyRuleType.choices,
         required=False,
         allow_blank=True,
+        help_text="Monthly rule: `day_of_month` or `nth_weekday`.",
     )
     day_of_month = serializers.IntegerField(
-        required=False, allow_null=True, min_value=1, max_value=31
+        required=False,
+        allow_null=True,
+        min_value=1,
+        max_value=31,
+        help_text="Day of the month (1-31) for `day_of_month` rules.",
     )
     week_of_month = serializers.IntegerField(
-        required=False, allow_null=True, min_value=1, max_value=5
+        required=False,
+        allow_null=True,
+        min_value=1,
+        max_value=5,
+        help_text="Week of the month (1-5) for `nth_weekday` rules.",
     )
-    weekday_of_month = serializers.CharField(required=False, allow_blank=True)
+    weekday_of_month = serializers.CharField(
+        required=False, allow_blank=True, help_text="Lowercase weekday name for `nth_weekday` rules."
+    )
     by_weekday = serializers.ListField(
         child=serializers.ChoiceField(choices=sorted(VALID_WEEKDAYS)),
         required=False,
         allow_empty=True,
+        help_text="Lowercase weekday names a weekly series repeats on.",
     )
-    notes = serializers.CharField(required=False, allow_blank=True)
+    notes = serializers.CharField(required=False, allow_blank=True, help_text="Internal notes on the series.")
     explicit_dates = serializers.ListField(
         child=serializers.DateField(),
         required=False,
         allow_empty=True,
         write_only=True,
+        help_text=(
+            "Occurrence dates. Required, non-empty and unique for `manual_batch`; not allowed "
+            "for other modes."
+        ),
     )
 
-    title = serializers.CharField(required=False, max_length=255)
-    summary = serializers.CharField(required=False, allow_blank=True, max_length=100)
+    title = serializers.CharField(
+        required=False, max_length=255, help_text="Template: " + _EVENT_HELP["title"]
+    )
+    summary = serializers.CharField(
+        required=False, allow_blank=True, max_length=100, help_text="Template: " + _EVENT_HELP["summary"]
+    )
     location_mode = serializers.ChoiceField(
         choices=Event.LocationMode.choices,
         required=False,
+        help_text="Template: " + _EVENT_HELP["location_mode"],
     )
-    location = serializers.JSONField(required=False, allow_null=True)
-    venue_address = serializers.CharField(required=False, allow_blank=True, max_length=512)
-    district = serializers.CharField(required=False, allow_blank=True, max_length=120)
-    online_url = serializers.URLField(required=False, allow_blank=True)
-    online_platform = serializers.CharField(required=False, allow_blank=True)
-    access_notes = serializers.CharField(required=False, allow_blank=True)
-    provider_name = serializers.CharField(required=False, allow_blank=True)
-    provider_address = serializers.CharField(required=False, allow_blank=True, max_length=512)
-    provider_phone = serializers.CharField(required=False, allow_blank=True, max_length=50)
-    provider_email = serializers.EmailField(required=False, allow_blank=True)
-    provider_social = serializers.CharField(required=False, allow_blank=True, max_length=512)
-    provider_url = serializers.URLField(required=False, allow_blank=True)
+    location = GeoJSONPointField(
+        required=False,
+        allow_null=True,
+        help_text="Template: " + _EVENT_HELP["location"] + " Other geometry types are a 400.",
+    )
+    venue_address = serializers.CharField(
+        required=False, allow_blank=True, max_length=512, help_text="Template: " + _EVENT_HELP["venue_address"]
+    )
+    district = serializers.CharField(
+        required=False, allow_blank=True, max_length=120, help_text="Template: " + _EVENT_HELP["district"]
+    )
+    online_url = serializers.URLField(
+        required=False, allow_blank=True, help_text="Template: " + _EVENT_HELP["online_url"]
+    )
+    online_platform = serializers.CharField(
+        required=False, allow_blank=True, help_text="Template: " + _EVENT_HELP["online_platform"]
+    )
+    access_notes = serializers.CharField(
+        required=False, allow_blank=True, help_text="Template: " + _EVENT_HELP["access_notes"]
+    )
+    provider_name = serializers.CharField(
+        required=False, allow_blank=True, help_text="Template: " + _EVENT_HELP["provider_name"]
+    )
+    provider_address = serializers.CharField(
+        required=False, allow_blank=True, max_length=512, help_text="Template: " + _EVENT_HELP["provider_address"]
+    )
+    provider_phone = serializers.CharField(
+        required=False, allow_blank=True, max_length=50, help_text="Template: " + _EVENT_HELP["provider_phone"]
+    )
+    provider_email = serializers.EmailField(
+        required=False, allow_blank=True, help_text="Template: " + _EVENT_HELP["provider_email"]
+    )
+    provider_social = serializers.CharField(
+        required=False, allow_blank=True, max_length=512, help_text="Template: " + _EVENT_HELP["provider_social"]
+    )
+    provider_url = serializers.URLField(
+        required=False, allow_blank=True, help_text="Template: " + _EVENT_HELP["provider_url"]
+    )
     language = serializers.ListField(
         child=serializers.ChoiceField(choices=[code for code, _ in LANGUAGE_CHOICES]),
         required=False,
         allow_empty=True,
+        help_text="Template: " + _EVENT_HELP["language"],
     )
-    language_note = serializers.CharField(required=False, allow_blank=True, max_length=255)
-    lead_name = serializers.CharField(required=False, allow_blank=True, max_length=120)
-    external_url = serializers.URLField(required=False, allow_blank=True)
-    status = serializers.ChoiceField(choices=Event.Status.choices, required=False)
-    visibility = serializers.ChoiceField(choices=Event.Visibility.choices, required=False)
-    content_override = serializers.JSONField(
+    language_note = serializers.CharField(
+        required=False, allow_blank=True, max_length=255, help_text="Template: " + _EVENT_HELP["language_note"]
+    )
+    lead_name = serializers.CharField(
+        required=False, allow_blank=True, max_length=120, help_text="Template: " + _EVENT_HELP["lead_name"]
+    )
+    external_url = serializers.URLField(
+        required=False, allow_blank=True, help_text="Template: " + _EVENT_HELP["external_url"]
+    )
+    status = serializers.ChoiceField(
+        choices=Event.Status.choices,
+        required=False,
+        help_text="Template: " + _EVENT_HELP["status"],
+    )
+    visibility = serializers.ChoiceField(
+        choices=Event.Visibility.choices,
+        required=False,
+        help_text="Template: deprecated event `visibility` (`public` or `private`); the campaign's visibility is what counts.",
+    )
+    content_override = EditorJSDocumentField(
         required=False,
         allow_null=True,
+        help_text="Template: " + _EVENT_HELP["content_override"],
     )
 
     def validate_default_content(self, value):
@@ -1199,25 +1832,33 @@ class EventSeriesWriteSerializer(TaxonomyAssignmentResolutionMixin, serializers.
 class BBoxSerializer(serializers.Serializer):
     """Validates shared event filters plus bbox query parameter."""
 
-    campaign_id = serializers.UUIDField(required=False)
-    event_type_id = serializers.UUIDField(required=False)
-    dimension_id = serializers.UUIDField(required=False)
-    term_id = serializers.UUIDField(required=False)
-    profile_key = serializers.CharField(required=False, allow_blank=True)
-    dimension_code = serializers.CharField(required=False, allow_blank=False)
-    term_code = serializers.CharField(required=False, allow_blank=False)
-    include_past = serializers.BooleanField(default=False)
-    start_after = serializers.DateTimeField(required=False)
-    start_before = serializers.DateTimeField(required=False)
+    campaign_id = serializers.UUIDField(required=False, help_text=FILTER_HELP["campaign_id"])
+    event_type_id = serializers.UUIDField(required=False, help_text=FILTER_HELP["event_type_id"])
+    dimension_id = serializers.UUIDField(required=False, help_text=FILTER_HELP["dimension_id"])
+    term_id = serializers.UUIDField(required=False, help_text=FILTER_HELP["term_id"])
+    profile_key = serializers.CharField(
+        required=False, allow_blank=True, help_text=FILTER_HELP["profile_key"]
+    )
+    dimension_code = serializers.CharField(
+        required=False, allow_blank=False, help_text=FILTER_HELP["dimension_code"]
+    )
+    term_code = serializers.CharField(
+        required=False, allow_blank=False, help_text=FILTER_HELP["term_code"]
+    )
+    include_past = serializers.BooleanField(default=False, help_text=FILTER_HELP["include_past"])
+    start_after = serializers.DateTimeField(required=False, help_text=FILTER_HELP["start_after"])
+    start_before = serializers.DateTimeField(required=False, help_text=FILTER_HELP["start_before"])
     status = serializers.ChoiceField(
         choices=Event.Status.choices,
         default=Event.Status.PUBLISHED,
+        help_text=FILTER_HELP["status"],
     )
     visibility = serializers.ChoiceField(
         choices=Event.Visibility.choices,
         required=False,
+        help_text=FILTER_HELP["visibility"],
     )
-    bbox = serializers.CharField(required=False, allow_blank=True)
+    bbox = serializers.CharField(required=False, allow_blank=True, help_text=FILTER_HELP["bbox"])
 
     def validate_bbox(self, value):
         """Parse bbox string into Polygon geometry."""
@@ -1254,24 +1895,32 @@ class GeometryFilterSerializer(serializers.Serializer):
     Accepts GeoJSON geometry.
     """
 
-    geometry = serializers.JSONField(required=True)
-    campaign_id = serializers.UUIDField(required=False)
-    event_type_id = serializers.UUIDField(required=False)
-    dimension_id = serializers.UUIDField(required=False)
-    term_id = serializers.UUIDField(required=False)
-    profile_key = serializers.CharField(required=False, allow_blank=True)
-    dimension_code = serializers.CharField(required=False, allow_blank=False)
-    term_code = serializers.CharField(required=False, allow_blank=False)
-    include_past = serializers.BooleanField(default=False)
-    start_after = serializers.DateTimeField(required=False)
-    start_before = serializers.DateTimeField(required=False)
+    geometry = GeoJSONPolygonField(required=True, help_text=FILTER_HELP["geometry"])
+    campaign_id = serializers.UUIDField(required=False, help_text=FILTER_HELP["campaign_id"])
+    event_type_id = serializers.UUIDField(required=False, help_text=FILTER_HELP["event_type_id"])
+    dimension_id = serializers.UUIDField(required=False, help_text=FILTER_HELP["dimension_id"])
+    term_id = serializers.UUIDField(required=False, help_text=FILTER_HELP["term_id"])
+    profile_key = serializers.CharField(
+        required=False, allow_blank=True, help_text=FILTER_HELP["profile_key"]
+    )
+    dimension_code = serializers.CharField(
+        required=False, allow_blank=False, help_text=FILTER_HELP["dimension_code"]
+    )
+    term_code = serializers.CharField(
+        required=False, allow_blank=False, help_text=FILTER_HELP["term_code"]
+    )
+    include_past = serializers.BooleanField(default=False, help_text=FILTER_HELP["include_past"])
+    start_after = serializers.DateTimeField(required=False, help_text=FILTER_HELP["start_after"])
+    start_before = serializers.DateTimeField(required=False, help_text=FILTER_HELP["start_before"])
     status = serializers.ChoiceField(
         choices=Event.Status.choices,
         default=Event.Status.PUBLISHED,
+        help_text=FILTER_HELP["status"],
     )
     visibility = serializers.ChoiceField(
         choices=Event.Visibility.choices,
         required=False,
+        help_text=FILTER_HELP["visibility"],
     )
 
     def validate_geometry(self, value):
