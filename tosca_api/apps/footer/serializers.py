@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django.core.files.storage import default_storage
+from drf_spectacular.utils import OpenApiExample, extend_schema_serializer
 from rest_framework import serializers
 
 from tosca_api.apps.core.editorjs import render_content_media_urls
@@ -50,32 +51,89 @@ def serialize_published_document(footer: Footer, slug: str, request=None) -> dic
 
 
 class PublishedFooterLogoSerializer(serializers.Serializer):
-    id = serializers.UUIDField()
-    image = serializers.CharField()
-    url = serializers.URLField()
-    alt_text = serializers.CharField()
-    destination_url = serializers.CharField(allow_blank=True)
-    display_order = serializers.IntegerField()
+    id = serializers.UUIDField(help_text="Logo id.")
+    image = serializers.CharField(help_text="Storage path of the image file.")
+    url = serializers.URLField(help_text="Absolute URL of the image.")
+    alt_text = serializers.CharField(help_text="Alternative text.")
+    destination_url = serializers.CharField(
+        allow_blank=True, help_text="Link target, or an empty string when the logo is not a link."
+    )
+    display_order = serializers.IntegerField(help_text="Position among the logos, ascending.")
 
 
 class PublishedFooterDocumentLinkSerializer(serializers.Serializer):
-    id = serializers.UUIDField()
-    title = serializers.CharField()
-    slug = serializers.SlugField()
-    path = serializers.CharField()
-    display_order = serializers.IntegerField()
+    id = serializers.UUIDField(help_text="Document id.")
+    title = serializers.CharField(help_text="Document title.")
+    slug = serializers.SlugField(
+        help_text="Value for `{slug}` in `GET /api/v1/footer/documents/{slug}/`."
+    )
+    path = serializers.CharField(help_text="`/` followed by the slug; the route a client may use for the page.")
+    display_order = serializers.IntegerField(help_text="Position among the documents, ascending.")
 
 
+@extend_schema_serializer(
+    examples=[
+        OpenApiExample(
+            "Footer document",
+            value={
+                "id": "9b2d6a3e-5f1c-7a40-8b22-0c1d2e3f4a5b",
+                "title": "Privacy",
+                "slug": "privacy",
+                "path": "/privacy",
+                "display_order": 0,
+                "content": {"blocks": [{"type": "paragraph", "data": {"text": "How we handle data."}}]},
+            },
+            response_only=True,
+        )
+    ]
+)
 class PublishedFooterDocumentSerializer(PublishedFooterDocumentLinkSerializer):
-    content = serializers.DictField()
+    content = serializers.DictField(
+        help_text="Editor.js document (`{blocks: [...]}`) with media URLs resolved to absolute URLs."
+    )
 
 
+@extend_schema_serializer(
+    examples=[
+        OpenApiExample(
+            "Published footer",
+            value={
+                "id": "5c1c0f6a-2b7d-7e11-9a33-4d5e6f708192",
+                "name": "Global",
+                "version": 4,
+                "published_at": "2026-06-01T09:00:00Z",
+                "logos": [
+                    {
+                        "id": "0a7e3c1d-8b24-7f65-a190-2b3c4d5e6f70",
+                        "image": "footer/5c1c0f6a/logos/partner.png",
+                        "url": "https://tosca.example/media/footer/5c1c0f6a/logos/partner.png",
+                        "alt_text": "Partner",
+                        "destination_url": "",
+                        "display_order": 0,
+                    }
+                ],
+                "documents": [
+                    {
+                        "id": "9b2d6a3e-5f1c-7a40-8b22-0c1d2e3f4a5b",
+                        "title": "Privacy",
+                        "slug": "privacy",
+                        "path": "/privacy",
+                        "display_order": 0,
+                    }
+                ],
+            },
+            response_only=True,
+        )
+    ]
+)
 class PublishedFooterSerializer(serializers.Serializer):
-    """OpenAPI shape for the immutable public footer snapshot."""
+    """The published footer snapshot. Documents carry no `content`; fetch each by slug."""
 
-    id = serializers.UUIDField()
-    name = serializers.CharField()
-    version = serializers.IntegerField()
-    published_at = serializers.DateTimeField()
-    logos = PublishedFooterLogoSerializer(many=True)
-    documents = PublishedFooterDocumentLinkSerializer(many=True)
+    id = serializers.UUIDField(help_text="Footer id.")
+    name = serializers.CharField(help_text="Footer name.")
+    version = serializers.IntegerField(help_text="Publication counter; increases with every publish.")
+    published_at = serializers.DateTimeField(help_text="Time of the publish that produced this snapshot.")
+    logos = PublishedFooterLogoSerializer(many=True, help_text="Logos sorted by `display_order`.")
+    documents = PublishedFooterDocumentLinkSerializer(
+        many=True, help_text="Document links sorted by `display_order`, without content."
+    )

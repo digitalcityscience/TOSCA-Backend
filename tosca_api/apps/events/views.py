@@ -1,5 +1,13 @@
 from django.db.models import Count, Prefetch, Q
 
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import (
+    OpenApiExample,
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+    extend_schema_view,
+)
 from rest_framework import permissions, status, views, viewsets
 from rest_framework.decorators import action
 from rest_framework.mixins import CreateModelMixin, RetrieveModelMixin, UpdateModelMixin
@@ -14,8 +22,12 @@ from tosca_api.apps.organizations.permissions import (
 from .filters import apply_event_filters
 from .models import Event, EventSeries, EventTerm, EventType, TaxonomyDimension, TaxonomyTerm
 from .serializers import (
+    FILTER_HELP,
     BBoxSerializer,
+    EventFeatureCollectionSerializer,
+    EventMapResponseSerializer,
     EventTaxonomyDimensionRegistrySerializer,
+    EventTaxonomyRegistrySerializer,
     EventTypeRegistrySerializer,
     EventWriteSerializer,
     EventDetailSerializer,
@@ -23,12 +35,351 @@ from .serializers import (
     EventListSerializer,
     EventMapOnlineSerializer,
     EventSeriesOccurrenceSerializer,
+    EventSeriesPreviewResponseSerializer,
     EventSeriesResponseSerializer,
     EventSeriesWriteSerializer,
     GeometryFilterSerializer,
 )
 from .services import serialize_occurrence_specs
 from .services import get_base_template_event
+
+
+# =============================================================================
+# OpenAPI documentation
+# =============================================================================
+
+_UUID_EXAMPLE_EVENT = "0198f3c2-5a1e-7c0a-9d3b-1b6f4d2a8e10"
+_UUID_EXAMPLE_CAMPAIGN = "0198f3a0-1c2d-7e4f-8a9b-3c5d7e9f1a2b"
+_UUID_EXAMPLE_TYPE = "0198f3a4-6b7c-7d8e-9f01-2a3b4c5d6e7f"
+_UUID_EXAMPLE_SERIES = "0198f3b1-2c3d-7e4f-8091-a2b3c4d5e6f7"
+
+_SCOPE_NOTE = (
+    "Visibility: anonymous callers and callers without an organization see only events with "
+    "status `published` and visibility `public` in a campaign whose visibility is public. "
+    "Organization members also see every event of their own organization's campaigns in any "
+    "status. Platform-exempt callers see all events. An event outside the caller's scope is "
+    "a 404."
+)
+
+_FILTER_NOTE = (
+    "All given filters must match (AND). `include_past=false` and `start_after` both apply. "
+    "`status` defaults to `published` for every caller. Callers without organization scope "
+    "are always forced to `status=published` and `visibility=public`, whatever the query "
+    "string says."
+)
+
+
+def _param(name, type_, *, enum=None, **kwargs):
+    return OpenApiParameter(
+        name=name,
+        type=type_,
+        location=OpenApiParameter.QUERY,
+        required=False,
+        description=FILTER_HELP[name],
+        enum=enum,
+        **kwargs,
+    )
+
+
+def _filter_parameters(*, with_bbox: bool) -> list:
+    params = [
+        _param("campaign_id", OpenApiTypes.UUID),
+        _param("event_type_id", OpenApiTypes.UUID),
+        _param("profile_key", OpenApiTypes.STR),
+        _param("dimension_id", OpenApiTypes.UUID),
+        _param("term_id", OpenApiTypes.UUID),
+        _param("dimension_code", OpenApiTypes.STR),
+        _param("term_code", OpenApiTypes.STR),
+        _param("include_past", OpenApiTypes.BOOL, default=False),
+        _param("start_after", OpenApiTypes.DATETIME),
+        _param("start_before", OpenApiTypes.DATETIME),
+        _param("status", OpenApiTypes.STR, enum=["draft", "published", "cancelled"], default="published"),
+        _param("visibility", OpenApiTypes.STR, enum=["public", "private"]),
+    ]
+    if with_bbox:
+        params.append(_param("bbox", OpenApiTypes.STR))
+    return params
+
+
+_CURSOR_PARAM = OpenApiParameter(
+    name="cursor",
+    type=OpenApiTypes.STR,
+    location=OpenApiParameter.QUERY,
+    required=False,
+    description=(
+        "Opaque pagination cursor. Take it from the `next` or `previous` URL of the previous "
+        "page. The page size is fixed at 20 and the response has no `count`."
+    ),
+)
+
+def _path_id(what: str) -> OpenApiParameter:
+    return OpenApiParameter(
+        name="id",
+        type=OpenApiTypes.UUID,
+        location=OpenApiParameter.PATH,
+        description=f"UUID of the {what}.",
+    )
+
+
+_ERR_400 = OpenApiResponse(
+    description=(
+        "Invalid payload or query. Body maps field names to lists of messages; rules that span "
+        "several fields appear under `non_field_errors`."
+    )
+)
+_ERR_401 = OpenApiResponse(description="Missing or invalid Bearer token. Body: `{\"detail\": \"...\"}`.")
+_ERR_403 = OpenApiResponse(
+    description="The token lacks a sufficient role in the organization that owns the campaign. Body: `{\"detail\": \"...\"}`."
+)
+_ERR_404 = OpenApiResponse(
+    description="The event or series does not exist or is outside the caller's scope. Body: `{\"detail\": \"...\"}`."
+)
+
+_POINT = {"type": "Point", "coordinates": [13.41, 52.52]}
+
+_EVENT_DETAIL_EXAMPLE = {
+    "id": _UUID_EXAMPLE_EVENT,
+    "title": "Stress management in everyday life",
+    "summary": "Eight-week course on coping with stress.",
+    "campaign": _UUID_EXAMPLE_CAMPAIGN,
+    "event_type": _UUID_EXAMPLE_TYPE,
+    "start_datetime": "2026-06-12T17:00:00Z",
+    "end_datetime": "2026-06-12T19:00:00Z",
+    "location_mode": "physical",
+    "location": _POINT,
+    "venue_address": "Example Street 4, 10115 Berlin",
+    "district": "Mitte",
+    "online_url": "",
+    "online_platform": "",
+    "access_notes": "",
+    "provider_name": "Example Health Insurance",
+    "provider_address": "Example Avenue 28, 10117 Berlin",
+    "provider_phone": "+49 30 1234567",
+    "provider_email": "contact@provider.example",
+    "provider_social": "",
+    "provider_url": "https://provider.example/courses",
+    "language": ["de", "en"],
+    "language_note": "",
+    "lead_name": "Alex Example (fitness trainer)",
+    "external_url": "",
+    "series": {
+        "id": _UUID_EXAMPLE_SERIES,
+        "name": "Stress management course, May 2026",
+        "occurrence_index": 3,
+        "total_occurrences": 8,
+        "is_exception": False,
+        "original_start_datetime": None,
+        "previous_occurrence": {"id": "0198f3c2-5a1e-7c0a-9d3b-1b6f4d2a8e0f", "start_datetime": "2026-06-05T17:00:00Z"},
+        "next_occurrence": {"id": "0198f3c2-5a1e-7c0a-9d3b-1b6f4d2a8e11", "start_datetime": "2026-06-19T17:00:00Z"},
+    },
+    "status": "published",
+    "visibility": "public",
+    "effective_visibility": "public",
+    "organizer": 17,
+    "content": {"blocks": []},
+    "content_override": None,
+    "content_source": "series",
+    "profile_key": "public_health",
+    "profile": {
+        "target_age_note": "35-50",
+        "registration": "required",
+        "short_notice_possible": False,
+        "cost_amount_eur": "40.00",
+        "reduced_amount_eur": None,
+        "subsidy_program": "",
+        "transit_note": "Subway station Example Square",
+        "insurance_eligible": True,
+        "referral_required": False,
+    },
+    "taxonomy_assignments": [
+        {
+            "dimension_id": "0198f3a8-0001-7000-8000-000000000001",
+            "dimension_code": "organization_type",
+            "dimension_label": "Organization type",
+            "selection_mode": "single",
+            "profile_key": "public_health",
+            "term_ids": ["0198f3a8-0002-7000-8000-000000000002"],
+            "terms": [
+                {
+                    "id": "0198f3a8-0002-7000-8000-000000000002",
+                    "code": "health_insurance",
+                    "label": "Health insurance",
+                    "parent_id": None,
+                    "is_active": True,
+                }
+            ],
+        }
+    ],
+    "layers": [],
+    "feature_links": [],
+    "created_at": "2026-04-30T10:30:00Z",
+    "updated_at": "2026-04-30T12:00:00Z",
+}
+
+_EVENT_WRITE_EXAMPLE = {
+    "title": "Stress management in everyday life",
+    "summary": "Eight-week course on coping with stress.",
+    "campaign": _UUID_EXAMPLE_CAMPAIGN,
+    "event_type": _UUID_EXAMPLE_TYPE,
+    "start_datetime": "2026-06-12T17:00:00Z",
+    "end_datetime": "2026-06-12T19:00:00Z",
+    "location_mode": "physical",
+    "location": _POINT,
+    "venue_address": "Example Street 4, 10115 Berlin",
+    "provider_email": "contact@provider.example",
+    "language": ["de"],
+    "status": "published",
+    "taxonomy_assignments": [
+        {
+            "dimension_id": "0198f3a8-0001-7000-8000-000000000001",
+            "term_ids": ["0198f3a8-0002-7000-8000-000000000002"],
+        }
+    ],
+    "profile": {"registration": "required", "cost_amount_eur": "40.00"},
+}
+
+_SERIES_WRITE_EXAMPLE = {
+    "campaign": _UUID_EXAMPLE_CAMPAIGN,
+    "event_type": _UUID_EXAMPLE_TYPE,
+    "name": "Stress management course, May 2026",
+    "series_mode": "recurring",
+    "recurrence_type": "weekly",
+    "start_date": "2026-05-08",
+    "occurrence_count": 8,
+    "interval": 1,
+    "by_weekday": ["friday"],
+    "start_time": "17:00:00",
+    "end_time": "19:00:00",
+    "timezone": "Europe/Berlin",
+    "title": "Stress management in everyday life",
+    "summary": "Eight-week course on coping with stress.",
+    "location_mode": "physical",
+    "location": _POINT,
+    "provider_email": "contact@provider.example",
+    "status": "published",
+}
+
+_SERIES_RESPONSE_EXAMPLE = {
+    "id": _UUID_EXAMPLE_SERIES,
+    "campaign": _UUID_EXAMPLE_CAMPAIGN,
+    "event_type": _UUID_EXAMPLE_TYPE,
+    "name": "Stress management course, May 2026",
+    "default_content": {"blocks": []},
+    "series_mode": "recurring",
+    "recurrence_type": "weekly",
+    "start_date": "2026-05-08",
+    "end_date": None,
+    "occurrence_count": 8,
+    "interval": 1,
+    "start_time": "17:00:00",
+    "end_time": "19:00:00",
+    "timezone": "Europe/Berlin",
+    "taxonomy_assignments": [],
+    "occurrences": [
+        {
+            "id": _UUID_EXAMPLE_EVENT,
+            "occurrence_index": 0,
+            "occurrence_date": "2026-05-08",
+            "is_exception": False,
+            "start_datetime": "2026-05-08T15:00:00Z",
+            "end_datetime": "2026-05-08T17:00:00Z",
+            "original_start_datetime": "2026-05-08T15:00:00Z",
+            "title": "Stress management in everyday life",
+        }
+    ],
+}
+
+_WITHIN_EXAMPLE = {
+    "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[13.3, 52.5], [13.5, 52.5], [13.5, 52.6], [13.3, 52.6], [13.3, 52.5]]],
+    },
+    "campaign_id": _UUID_EXAMPLE_CAMPAIGN,
+    "include_past": False,
+    "start_after": "2026-06-01T00:00:00Z",
+    "start_before": "2026-07-01T00:00:00Z",
+}
+
+_FEATURE_COLLECTION_EXAMPLE = {
+    "type": "FeatureCollection",
+    "features": [
+        {
+            "type": "Feature",
+            "id": _UUID_EXAMPLE_EVENT,
+            "geometry": _POINT,
+            "properties": {
+                "title": "Stress management in everyday life",
+                "summary": "Eight-week course on coping with stress.",
+                "campaign": _UUID_EXAMPLE_CAMPAIGN,
+                "event_type": _UUID_EXAMPLE_TYPE,
+                "start_datetime": "2026-06-12T17:00:00Z",
+                "end_datetime": "2026-06-12T19:00:00Z",
+                "location_mode": "physical",
+                "status": "published",
+                "visibility": "public",
+                "effective_visibility": "public",
+                "series_id": None,
+                "series_name": "",
+                "occurrence_index": None,
+                "total_occurrences": None,
+                "is_exception": False,
+                "profile_key": "public_health",
+                "taxonomy_assignments": [],
+            },
+        }
+    ],
+}
+
+_PAGE_EXAMPLE = {
+    "next": "https://tosca.example/api/v1/events/?cursor=cD0yMDI2LTA2LTEy",
+    "previous": None,
+    "results": [
+        {
+            "id": _UUID_EXAMPLE_EVENT,
+            "title": "Stress management in everyday life",
+            "summary": "Eight-week course on coping with stress.",
+            "campaign": _UUID_EXAMPLE_CAMPAIGN,
+            "event_type": _UUID_EXAMPLE_TYPE,
+            "start_datetime": "2026-06-12T17:00:00Z",
+            "end_datetime": "2026-06-12T19:00:00Z",
+            "location_mode": "physical",
+            "status": "published",
+            "visibility": "public",
+            "effective_visibility": "public",
+            "series_id": _UUID_EXAMPLE_SERIES,
+            "series_name": "Stress management course, May 2026",
+            "occurrence_index": 3,
+            "total_occurrences": 8,
+            "is_exception": False,
+            "profile_key": "public_health",
+            "taxonomy_assignments": [
+                {
+                    "dimension_code": "field_of_action",
+                    "dimension_label": "Field of action",
+                    "terms": [{"code": "sport_bewegung", "label": "Sports and physical activity"}],
+                }
+            ],
+            "created_at": "2026-04-30T10:30:00Z",
+        }
+    ],
+}
+
+_WRITE_ACCESS = (
+    "Access: Bearer token required. The caller needs a role of writer level or higher in the "
+    "organization that owns the campaign, and the `campaign` in the payload must belong to "
+    "that organization. Platform-exempt callers are not restricted to one organization."
+)
+
+_EVENT_WRITE_RULES = (
+    "Rules: `location_mode` decides the required location fields (physical: `location`; "
+    "online: `online_url` or `online_platform`, `location` null; hybrid: both; "
+    "by_arrangement and home_visit: `location` null). Publishing (`status=published`) needs "
+    "a `summary` and at least one of `provider_phone`, `provider_email`, `provider_social`, "
+    "`provider_url`; the error for the contact rule is keyed `provider_phone`. `language_note` "
+    "is allowed only with language `other`. `visibility` is read-only and ignored. Editing a "
+    "series-bound event so that it differs from the series template sets `is_exception` and "
+    "stores the former start in `original_start_datetime`."
+)
 
 
 class EventCursorPagination(CursorPagination):
@@ -38,6 +389,16 @@ class EventCursorPagination(CursorPagination):
     ordering = "start_datetime"
 
 
+@extend_schema(
+    tags=["event-types"],
+    summary="List event types",
+    description=(
+        "Access: anonymous. Returns the active event types ordered by label, as a plain "
+        "array (not paginated). Use `id` as `event_type` in event and series payloads and "
+        "`profile_key` to decide which profile block and taxonomy dimensions apply."
+    ),
+    responses={200: EventTypeRegistrySerializer(many=True)},
+)
 class EventTypeRegistryView(views.APIView):
     """Public read-only event-type registry."""
 
@@ -49,6 +410,31 @@ class EventTypeRegistryView(views.APIView):
         return Response(serializer.data)
 
 
+@extend_schema(
+    tags=["event-taxonomy"],
+    summary="List taxonomy dimensions and terms",
+    description=(
+        "Access: anonymous. Returns the active taxonomy dimensions with their active terms. "
+        "Without `profile_key` only global dimensions (empty profile key) are returned; with "
+        "it, the global dimensions plus the dimensions of that profile. An unknown "
+        "`profile_key` is not an error. Dimensions are ordered by sort order then label; "
+        "terms by parent, sort order, then label. Codes are stable across installations, "
+        "ids are not."
+    ),
+    parameters=[
+        OpenApiParameter(
+            name="profile_key",
+            type=OpenApiTypes.STR,
+            location=OpenApiParameter.QUERY,
+            required=False,
+            description=(
+                "Profile key, for example `public_health`. Includes the dimensions of that "
+                "profile next to the global ones. Empty or omitted: global dimensions only."
+            ),
+        )
+    ],
+    responses={200: EventTaxonomyRegistrySerializer},
+)
 class EventTaxonomyRegistryView(views.APIView):
     """Public read-only taxonomy registry for user-facing event filters."""
 
@@ -79,6 +465,83 @@ class EventTaxonomyRegistryView(views.APIView):
         return Response({"profile_key": profile_key, "dimensions": serializer.data})
 
 
+@extend_schema_view(
+    list=extend_schema(
+        tags=["events"],
+        summary="List events",
+        description=(
+            "Access: anonymous, token optional. Cursor-paginated list ordered by "
+            "`start_datetime`; page size 20, no `count`. By default only upcoming events "
+            "with status `published` are returned (`include_past=false`).\n\n"
+            + _SCOPE_NOTE
+            + "\n\n"
+            + _FILTER_NOTE
+            + " The `bbox` parameter is ignored here; use the map endpoint for spatial queries."
+        ),
+        parameters=[_CURSOR_PARAM, *_filter_parameters(with_bbox=False)],
+        responses={200: EventListSerializer(many=True), 400: _ERR_400},
+        examples=[OpenApiExample("Page of events", value=_PAGE_EXAMPLE, response_only=True)],
+    ),
+    retrieve=extend_schema(
+        tags=["events"],
+        summary="Retrieve an event",
+        description=(
+            "Access: anonymous, token optional. Returns the full event: location, provider "
+            "contact, effective content, series navigation, profile block, taxonomy "
+            "assignments, layers and feature links.\n\n"
+            + _SCOPE_NOTE
+        ),
+        parameters=[_path_id("event")],
+        responses={200: EventDetailSerializer, 404: _ERR_404},
+        examples=[OpenApiExample("Event detail", value=_EVENT_DETAIL_EXAMPLE, response_only=True)],
+    ),
+    create=extend_schema(
+        tags=["events"],
+        summary="Create an event",
+        description=_WRITE_ACCESS + "\n\n" + _EVENT_WRITE_RULES + " The organizer is set from the token.",
+        request=EventWriteSerializer,
+        responses={201: EventWriteSerializer, 400: _ERR_400, 401: _ERR_401, 403: _ERR_403},
+        examples=[OpenApiExample("Publish an event", value=_EVENT_WRITE_EXAMPLE, request_only=True)],
+    ),
+    update=extend_schema(
+        tags=["events"],
+        summary="Replace an event",
+        parameters=[_path_id("event")],
+        description=_WRITE_ACCESS + "\n\n" + _EVENT_WRITE_RULES,
+        request=EventWriteSerializer,
+        responses={200: EventWriteSerializer, 400: _ERR_400, 401: _ERR_401, 403: _ERR_403, 404: _ERR_404},
+        examples=[OpenApiExample("Replace an event", value=_EVENT_WRITE_EXAMPLE, request_only=True)],
+    ),
+    partial_update=extend_schema(
+        tags=["events"],
+        summary="Update an event",
+        parameters=[_path_id("event")],
+        description=(
+            _WRITE_ACCESS
+            + "\n\n"
+            + _EVENT_WRITE_RULES
+            + " An omitted `taxonomy_assignments` leaves the assignments unchanged and an "
+            "empty list clears them. The response carries the writable fields without "
+            "`taxonomy_assignments`, `layers` and `profile`; read the event again for those."
+        ),
+        request=EventWriteSerializer,
+        responses={200: EventWriteSerializer, 400: _ERR_400, 401: _ERR_401, 403: _ERR_403, 404: _ERR_404},
+        examples=[
+            OpenApiExample(
+                "Cancel an event",
+                value={"status": "cancelled"},
+                request_only=True,
+            )
+        ],
+    ),
+    destroy=extend_schema(
+        tags=["events"],
+        summary="Delete an event",
+        parameters=[_path_id("event")],
+        description=_WRITE_ACCESS,
+        responses={204: OpenApiResponse(description="Deleted."), 401: _ERR_401, 403: _ERR_403, 404: _ERR_404},
+    ),
+)
 class EventViewSet(viewsets.ModelViewSet):
     """
     API endpoint for Event operations.
@@ -225,6 +688,29 @@ class EventViewSet(viewsets.ModelViewSet):
         """Set the organizer to the current user."""
         serializer.save(organizer=self.request.user)
 
+    @extend_schema(
+        tags=["events"],
+        summary="Events for a map view",
+        description=(
+            "Access: anonymous, token optional. Not paginated, ordered by `start_datetime`. "
+            "The body has two buckets: `spatial_events` (GeoJSON FeatureCollection of physical "
+            "and hybrid events that have a location; with `bbox`, only features inside the "
+            "box) and `online_events` (online, by_arrangement and home_visit events, never "
+            "removed by `bbox`).\n\n"
+            + _SCOPE_NOTE
+            + "\n\n"
+            + _FILTER_NOTE
+        ),
+        parameters=_filter_parameters(with_bbox=True),
+        responses={200: EventMapResponseSerializer, 400: _ERR_400},
+        examples=[
+            OpenApiExample(
+                "Map response",
+                value={"spatial_events": _FEATURE_COLLECTION_EXAMPLE, "online_events": []},
+                response_only=True,
+            )
+        ],
+    )
     @action(detail=False, methods=["get"], url_path="map")
     def map_v2(self, request):
         """
@@ -267,6 +753,27 @@ class EventViewSet(viewsets.ModelViewSet):
             }
         )
 
+    @extend_schema(
+        tags=["events"],
+        summary="Events inside a polygon",
+        description=(
+            "Access: anonymous, token optional. Returns the events inside the given Polygon or "
+            "MultiPolygon as a GeoJSON FeatureCollection ordered by `start_datetime`; not "
+            "paginated. The other body fields are the same filters as the list query "
+            "parameters. Events with location mode online, by_arrangement or home_visit "
+            "match every polygon and are returned as features with `geometry: null`. "
+            "Although it is a POST, it changes nothing.\n\n"
+            + _SCOPE_NOTE
+            + "\n\n"
+            + _FILTER_NOTE.replace("query string", "request body")
+        ),
+        request=GeometryFilterSerializer,
+        responses={200: EventFeatureCollectionSerializer, 400: _ERR_400},
+        examples=[
+            OpenApiExample("Polygon filter", value=_WITHIN_EXAMPLE, request_only=True),
+            OpenApiExample("Feature collection", value=_FEATURE_COLLECTION_EXAMPLE, response_only=True),
+        ],
+    )
     @action(detail=False, methods=["post"], url_path="within")
     def within(self, request):
         """
@@ -306,6 +813,102 @@ class EventViewSet(viewsets.ModelViewSet):
         return Response(serializer.data)
 
 
+_SERIES_RULES = (
+    "A series is a recurrence definition plus an event template; every occurrence is a real "
+    "event created from the template. `manual_batch` series list their dates in "
+    "`explicit_dates` (required, unique); `recurring` series generate them from the "
+    "recurrence fields. A definition that yields no occurrences is rejected. The campaign "
+    "and event type cannot change once occurrences exist."
+)
+
+
+@extend_schema_view(
+    create=extend_schema(
+        tags=["event-series"],
+        summary="Create an event series",
+        description=(
+            _WRITE_ACCESS.replace("writer level or higher", "any")
+            + " Saves the series and all its occurrences in one transaction.\n\n"
+            + _SERIES_RULES
+        ),
+        request=EventSeriesWriteSerializer,
+        responses={
+            201: EventSeriesResponseSerializer,
+            400: _ERR_400,
+            401: _ERR_401,
+            403: _ERR_403,
+        },
+        examples=[
+            OpenApiExample("Weekly series", value=_SERIES_WRITE_EXAMPLE, request_only=True),
+            OpenApiExample("Created series", value=_SERIES_RESPONSE_EXAMPLE, response_only=True),
+        ],
+    ),
+    retrieve=extend_schema(
+        tags=["event-series"],
+        summary="Retrieve an event series",
+        description=(
+            "Access: anonymous, token optional. Returns the series with its current "
+            "occurrences. Anonymous callers and callers without an organization see only "
+            "series that have a published, public event; organization members also see the "
+            "series of their own organization's campaigns; platform-exempt callers see all. "
+            "A series outside that scope is a 404. A series that has no usable base "
+            "occurrence (no events left to template taxonomy from) returns 409."
+        ),
+        parameters=[_path_id("event series")],
+        responses={
+            200: EventSeriesResponseSerializer,
+            404: _ERR_404,
+            409: OpenApiResponse(
+                description=(
+                    "The series has no usable base occurrence or template. "
+                    "Body: `{\"detail\": \"...\"}`."
+                )
+            ),
+        },
+        examples=[OpenApiExample("Series", value=_SERIES_RESPONSE_EXAMPLE, response_only=True)],
+    ),
+    update=extend_schema(
+        tags=["event-series"],
+        summary="Replace an event series",
+        description=(
+            _WRITE_ACCESS.replace("writer level or higher", "any")
+            + " Re-applies the series template to future occurrences that are not "
+            "exceptions.\n\n"
+            + _SERIES_RULES
+        ),
+        parameters=[_path_id("event series")],
+        request=EventSeriesWriteSerializer,
+        responses={
+            200: EventSeriesResponseSerializer,
+            400: _ERR_400,
+            401: _ERR_401,
+            403: _ERR_403,
+            404: _ERR_404,
+        },
+    ),
+    partial_update=extend_schema(
+        tags=["event-series"],
+        summary="Update an event series",
+        description=(
+            _WRITE_ACCESS.replace("writer level or higher", "any")
+            + " Re-applies the series template to future occurrences that are not "
+            "exceptions.\n\n"
+            + _SERIES_RULES
+        ),
+        parameters=[_path_id("event series")],
+        request=EventSeriesWriteSerializer,
+        responses={
+            200: EventSeriesResponseSerializer,
+            400: _ERR_400,
+            401: _ERR_401,
+            403: _ERR_403,
+            404: _ERR_404,
+        },
+        examples=[
+            OpenApiExample("Change the time", value={"start_time": "18:00:00", "end_time": "20:00:00"}, request_only=True)
+        ],
+    ),
+)
 class EventSeriesViewSet(
     CreateModelMixin,
     UpdateModelMixin,
@@ -381,6 +984,23 @@ class EventSeriesViewSet(
         response_serializer = EventSeriesResponseSerializer(series)
         return Response(response_serializer.data)
 
+    @extend_schema(
+        tags=["event-series"],
+        summary="Preview the occurrences of a series",
+        description=(
+            _WRITE_ACCESS.replace("writer level or higher", "any")
+            + " Validates the payload exactly like create and returns the occurrences it "
+            "would generate, without saving anything. Occurrences in a preview have no `id`."
+        ),
+        request=EventSeriesWriteSerializer,
+        responses={
+            200: EventSeriesPreviewResponseSerializer,
+            400: _ERR_400,
+            401: _ERR_401,
+            403: _ERR_403,
+        },
+        examples=[OpenApiExample("Weekly series", value=_SERIES_WRITE_EXAMPLE, request_only=True)],
+    )
     @action(detail=False, methods=["post"], url_path="preview")
     def preview(self, request):
         serializer = self.get_serializer(data=request.data)

@@ -2,7 +2,7 @@
 
 All notable changes to the TOSCA backend. The project uses
 [Semantic Versioning](https://semver.org/); see
-[Versions and releases](README.md#versions-and-releases).
+[Versions and releases](docs/development/releases.md).
 
 ## [Unreleased]
 

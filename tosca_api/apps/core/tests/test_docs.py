@@ -1,3 +1,7 @@
+import re
+from pathlib import Path
+
+from django.conf import settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 import pytest
@@ -41,15 +45,29 @@ def test_schema_includes_bearer_auth_scheme(client):
     assert "bearerFormat: JWT" in schema
 
 
-def test_phase_image_decisions_are_recorded():
-    decisions = open("docs/features-to-add_local/decisions.md", encoding="utf-8").read()
-    for header in (
-        "### [9.1]",
-        "### [9.2]",
-        "### [9.2b]",
-        "### [9.4]",
-        "### [9.5]",
-        "### [9.6]",
-        "### [9.7]",
-    ):
-        assert header in decisions
+ENV_TEMPLATES = (".env.development.example", ".env.production.example")
+CONFIG_REFERENCE = "docs/guides/configuration-reference.md"
+
+
+def test_every_template_variable_is_in_the_configuration_reference():
+    """A variable added to the env templates must be documented.
+
+    The templates and the docs are not part of the released image, so the
+    test skips there and runs from a checkout.
+    """
+    root = Path(settings.BASE_DIR).parent
+    reference = root / CONFIG_REFERENCE
+    templates = [root / name for name in ENV_TEMPLATES]
+    if not reference.exists() or not all(path.exists() for path in templates):
+        pytest.skip("env templates or docs are not available here")
+
+    declared = set()
+    for path in templates:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            match = re.match(r"^\s*#?\s*([A-Z][A-Z0-9_]*)=", line)
+            if match:
+                declared.add(match.group(1))
+
+    documented = set(re.findall(r"`([A-Z][A-Z0-9_]*)`", reference.read_text(encoding="utf-8")))
+    missing = sorted(declared - documented)
+    assert not missing, f"Add these variables to {CONFIG_REFERENCE}: {missing}"

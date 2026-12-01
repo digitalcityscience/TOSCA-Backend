@@ -1,6 +1,6 @@
 """TOSCA simulation profile 1: ``x-ui`` per input, ``x-tosca`` per process.
 
-Contract: ``docs/development/geosimulations-simulation-profile.md``; vocabulary:
+Contract: ``docs/api/geosimulations-profile.md``; vocabulary:
 ``schemas/simulation-profile-1.schema.json``. Pure functions, used by the
 runner sync (``ogc_runner.model_fields``), run start (``jobs.resolve_parameters``),
 the facade and ``validate_simulation_contract``.

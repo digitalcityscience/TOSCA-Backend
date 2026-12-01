@@ -1,0 +1,1183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd"
+  identifier="id-tosca-schema">
+  <name xml:lang="en">TOSCA database schema</name>
+  <documentation xml:lang="en">PostgreSQL api_schema: 75 tables. Generated from the live database.</documentation>
+  <elements>
+    <element identifier="id-app-events" xsi:type="ApplicationComponent"><name xml:lang="en">events</name><documentation xml:lang="en">Django app events: 11 tables in api_schema</documentation></element>
+    <element identifier="id-tbl-events_cultureeventprofile" xsi:type="DataObject"><name xml:lang="en">events_cultureeventprofile</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+event_id uuid PK -&gt; events_event
+format_label character varying(255)
+age_rating character varying(50)</documentation></element>
+    <element identifier="id-tbl-events_event" xsi:type="DataObject"><name xml:lang="en">events_event</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+title character varying(255)
+start_datetime timestamp with time zone
+end_datetime timestamp with time zone
+location geometry(Point,4326) NULL
+status character varying(20)
+visibility character varying(20)
+campaign_id uuid -&gt; campaigns_campaign
+organizer_id integer -&gt; auth_user
+access_notes text
+is_exception boolean
+location_mode character varying(20)
+occurrence_index integer NULL
+online_platform character varying(255)
+online_url character varying(200)
+original_start_datetime timestamp with time zone NULL
+provider_name character varying(255)
+provider_url character varying(200)
+series_id uuid NULL -&gt; events_eventseries
+event_type_id uuid NULL -&gt; events_eventtype
+district character varying(120)
+external_url character varying(200)
+language character varying(8)[]
+language_note character varying(255)
+lead_name character varying(120)
+provider_address character varying(512)
+provider_email character varying(254)
+provider_phone character varying(50)
+provider_social character varying(512)
+summary character varying(100)
+venue_address character varying(512)
+content_override jsonb NULL</documentation></element>
+    <element identifier="id-tbl-events_eventlayer" xsi:type="DataObject"><name xml:lang="en">events_eventlayer</name><documentation xml:lang="en">id uuid PK
+display_order integer
+created_at timestamp with time zone
+event_id uuid -&gt; events_event
+layer_id uuid -&gt; geodata_providers_layer
+updated_at timestamp with time zone</documentation></element>
+    <element identifier="id-tbl-events_eventseries" xsi:type="DataObject"><name xml:lang="en">events_eventseries</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+name character varying(255)
+campaign_id uuid -&gt; campaigns_campaign
+event_type_id uuid NULL -&gt; events_eventtype
+by_weekday jsonb
+created_by_id integer NULL -&gt; auth_user
+day_of_month smallint NULL
+end_date date NULL
+end_time time without time zone NULL
+interval integer
+monthly_rule_type character varying(20)
+notes text
+occurrence_count integer NULL
+recurrence_type character varying(20)
+series_mode character varying(20)
+start_date date NULL
+start_time time without time zone NULL
+timezone character varying(64)
+week_of_month smallint NULL
+weekday_of_month character varying(20)
+default_content jsonb</documentation></element>
+    <element identifier="id-tbl-events_eventseriesdate" xsi:type="DataObject"><name xml:lang="en">events_eventseriesdate</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+occurrence_date date
+display_order integer
+series_id uuid -&gt; events_eventseries</documentation></element>
+    <element identifier="id-tbl-events_eventterm" xsi:type="DataObject"><name xml:lang="en">events_eventterm</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+event_id uuid -&gt; events_event
+term_id uuid -&gt; events_taxonomyterm</documentation></element>
+    <element identifier="id-tbl-events_eventtype" xsi:type="DataObject"><name xml:lang="en">events_eventtype</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+code character varying(100) UNIQUE
+label character varying(255)
+is_active boolean
+profile_key character varying(100) NULL
+profile_mode character varying(20)</documentation></element>
+    <element identifier="id-tbl-events_publichealtheventprofile" xsi:type="DataObject"><name xml:lang="en">events_publichealtheventprofile</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+event_id uuid PK -&gt; events_event
+insurance_eligible boolean
+referral_required boolean
+cost_amount_eur numeric(10,2) NULL
+reduced_amount_eur numeric(10,2) NULL
+registration character varying(20)
+short_notice_possible boolean
+subsidy_program character varying(255)
+target_age_note character varying(120)
+transit_note character varying(255)</documentation></element>
+    <element identifier="id-tbl-events_sportseventprofile" xsi:type="DataObject"><name xml:lang="en">events_sportseventprofile</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+event_id uuid PK -&gt; events_event
+sport_name character varying(255)
+skill_level character varying(100)</documentation></element>
+    <element identifier="id-tbl-events_taxonomydimension" xsi:type="DataObject"><name xml:lang="en">events_taxonomydimension</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+code character varying(100) UNIQUE
+label character varying(255)
+description text
+selection_mode character varying(20)
+is_active boolean
+sort_order integer
+profile_key character varying(100)</documentation></element>
+    <element identifier="id-tbl-events_taxonomyterm" xsi:type="DataObject"><name xml:lang="en">events_taxonomyterm</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+code character varying(100)
+label character varying(255)
+description text
+is_active boolean
+sort_order integer
+dimension_id uuid -&gt; events_taxonomydimension
+parent_id uuid NULL -&gt; events_taxonomyterm</documentation></element>
+    <element identifier="id-app-geodata_providers" xsi:type="ApplicationComponent"><name xml:lang="en">geodata_providers</name><documentation xml:lang="en">Django app geodata_providers: 10 tables in api_schema</documentation></element>
+    <element identifier="id-tbl-geodata_providers_geodataengine" xsi:type="DataObject"><name xml:lang="en">geodata_providers_geodataengine</name><documentation xml:lang="en">id uuid PK
+name character varying(100) UNIQUE
+description text
+engine_type character varying(50)
+base_url character varying(255)
+admin_username character varying(100)
+admin_password character varying(100)
+api_key character varying(255)
+is_active boolean
+is_default boolean
+created_at timestamp with time zone
+updated_at timestamp with time zone
+created_by_id integer -&gt; auth_user
+public_url character varying(255)</documentation></element>
+    <element identifier="id-tbl-geodata_providers_geodataengine_organizations" xsi:type="DataObject"><name xml:lang="en">geodata_providers_geodataengine_organizations</name><documentation xml:lang="en">id bigint PK
+geodataengine_id uuid -&gt; geodata_providers_geodataengine
+organization_id uuid -&gt; organizations_organization</documentation></element>
+    <element identifier="id-tbl-geodata_providers_layer" xsi:type="DataObject"><name xml:lang="en">geodata_providers_layer</name><documentation xml:lang="en">id uuid PK
+name character varying(100)
+title character varying(200)
+description text
+table_name character varying(100)
+geometry_column character varying(100)
+geometry_type character varying(50)
+srid integer
+publishing_state character varying(20)
+is_public boolean
+published_url character varying(200)
+publishing_error text
+published_at timestamp with time zone NULL
+created_at timestamp with time zone
+updated_at timestamp with time zone
+created_by_id integer -&gt; auth_user
+store_id uuid -&gt; geodata_providers_store
+workspace_id uuid -&gt; geodata_providers_workspace
+opaque boolean
+queryable boolean
+sync_state character varying(20)
+last_sync_at timestamp with time zone NULL
+last_sync_error text
+remote_identifier character varying(255)
+remote_hash character varying(128)
+description_content jsonb
+provider_description text
+attributes jsonb
+bounds jsonb NULL</documentation></element>
+    <element identifier="id-tbl-geodata_providers_layergroup" xsi:type="DataObject"><name xml:lang="en">geodata_providers_layergroup</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+sync_state character varying(20)
+last_sync_at timestamp with time zone NULL
+last_sync_error text
+remote_identifier character varying(255)
+remote_hash character varying(128)
+id uuid PK
+name character varying(100)
+title character varying(200)
+description text
+publishing_state character varying(20)
+is_public boolean
+publishing_error text
+created_by_id integer -&gt; auth_user
+workspace_id uuid -&gt; geodata_providers_workspace
+legend_composition_hash character varying(64)
+legend_content_hash character varying(64)
+legend_image character varying(100)
+description_content jsonb</documentation></element>
+    <element identifier="id-tbl-geodata_providers_layergroupmember" xsi:type="DataObject"><name xml:lang="en">geodata_providers_layergroupmember</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+order integer
+source_alias character varying(100)
+group_id uuid -&gt; geodata_providers_layergroup
+layer_id uuid -&gt; geodata_providers_layer
+style_assignment_id uuid NULL -&gt; geodata_providers_layerstyle
+render_layer_ids jsonb
+title character varying(200)</documentation></element>
+    <element identifier="id-tbl-geodata_providers_layerstyle" xsi:type="DataObject"><name xml:lang="en">geodata_providers_layerstyle</name><documentation xml:lang="en">id uuid PK
+role character varying(20)
+is_active boolean
+created_at timestamp with time zone
+updated_at timestamp with time zone
+created_by_id integer -&gt; auth_user
+layer_id uuid -&gt; geodata_providers_layer
+style_id uuid -&gt; geodata_providers_style
+style_layer_ids jsonb</documentation></element>
+    <element identifier="id-tbl-geodata_providers_spriteasset" xsi:type="DataObject"><name xml:lang="en">geodata_providers_spriteasset</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+name character varying(100)
+image character varying(100)
+index_content jsonb
+content_hash character varying(64)
+validation_state character varying(20)
+validation_errors jsonb
+created_by_id integer -&gt; auth_user
+geodata_engine_id uuid -&gt; geodata_providers_geodataengine
+workspace_id uuid NULL -&gt; geodata_providers_workspace
+image_2x character varying(100)
+index_content_2x jsonb</documentation></element>
+    <element identifier="id-tbl-geodata_providers_store" xsi:type="DataObject"><name xml:lang="en">geodata_providers_store</name><documentation xml:lang="en">id uuid PK
+name character varying(100)
+store_type character varying(20)
+host character varying(255)
+port integer NULL
+database character varying(100)
+username character varying(100)
+password character varying(100)
+schema character varying(100)
+file_path character varying(500)
+charset character varying(50)
+description text
+created_at timestamp with time zone
+updated_at timestamp with time zone
+created_by_id integer -&gt; auth_user
+geodata_engine_id uuid NULL -&gt; geodata_providers_geodataengine
+workspace_id uuid NULL -&gt; geodata_providers_workspace
+sync_state character varying(20)
+last_sync_at timestamp with time zone NULL
+last_sync_error text
+remote_identifier character varying(255)
+remote_hash character varying(128)</documentation></element>
+    <element identifier="id-tbl-geodata_providers_style" xsi:type="DataObject"><name xml:lang="en">geodata_providers_style</name><documentation xml:lang="en">id uuid PK
+name character varying(100)
+title character varying(200)
+description text
+format character varying(20)
+file_name character varying(255)
+file_content text
+content_hash character varying(64)
+validation_state character varying(20)
+validation_errors jsonb
+remote_state character varying(20)
+remote_error text
+remote_uploaded_at timestamp with time zone NULL
+remote_verified_at timestamp with time zone NULL
+created_at timestamp with time zone
+updated_at timestamp with time zone
+created_by_id integer -&gt; auth_user
+geodata_engine_id uuid -&gt; geodata_providers_geodataengine
+workspace_id uuid NULL -&gt; geodata_providers_workspace
+sync_state character varying(20)
+last_sync_at timestamp with time zone NULL
+last_sync_error text
+remote_identifier character varying(255)
+remote_hash character varying(128)
+sprite_asset_id uuid NULL -&gt; geodata_providers_spriteasset</documentation></element>
+    <element identifier="id-tbl-geodata_providers_workspace" xsi:type="DataObject"><name xml:lang="en">geodata_providers_workspace</name><documentation xml:lang="en">id uuid PK
+name character varying(100)
+description text
+created_at timestamp with time zone
+updated_at timestamp with time zone
+created_by_id integer -&gt; auth_user
+geodata_engine_id uuid NULL -&gt; geodata_providers_geodataengine
+sync_state character varying(20)
+last_sync_at timestamp with time zone NULL
+last_sync_error text
+remote_identifier character varying(255)
+remote_hash character varying(128)
+organization_id uuid -&gt; organizations_organization
+visibility character varying(20)</documentation></element>
+    <element identifier="id-app-geosimulations" xsi:type="ApplicationComponent"><name xml:lang="en">geosimulations</name><documentation xml:lang="en">Django app geosimulations: 8 tables in api_schema</documentation></element>
+    <element identifier="id-tbl-geosimulations_simulationasset" xsi:type="DataObject"><name xml:lang="en">geosimulations_simulationasset</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+storage_path character varying(1024) UNIQUE
+original_name character varying(255)
+mime character varying(100)
+size bigint
+sha256 character varying(71)
+storage_alias character varying(20)
+owner_org_id uuid NULL -&gt; organizations_organization
+run_id uuid NULL -&gt; geosimulations_simulationrun
+comparison_id uuid NULL -&gt; geosimulations_simulationcomparison</documentation></element>
+    <element identifier="id-tbl-geosimulations_simulationcomparison" xsi:type="DataObject"><name xml:lang="en">geosimulations_simulationcomparison</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+key character varying(200)
+title character varying(255)
+description text
+description_content jsonb
+status character varying(20)
+bounds jsonb NULL
+manifest jsonb
+baseline_run_id uuid -&gt; geosimulations_simulationrun
+candidate_run_id uuid -&gt; geosimulations_simulationrun
+created_by_id integer NULL -&gt; auth_user
+model_id uuid -&gt; geosimulations_simulationmodel
+source_package_id uuid NULL -&gt; geosimulations_simulationasset
+execution_error text
+execution_state character varying(20)
+submitted_org_id uuid NULL -&gt; organizations_organization
+submitter_key character varying(64)
+visibility character varying(20)</documentation></element>
+    <element identifier="id-tbl-geosimulations_simulationdatabinding" xsi:type="DataObject"><name xml:lang="en">geosimulations_simulationdatabinding</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+need_id character varying(100)
+id_column character varying(63)
+attribute_map jsonb
+value_maps jsonb
+is_valid boolean
+validation_message text
+layer_id uuid -&gt; geodata_providers_layer
+model_id uuid -&gt; geosimulations_simulationmodel</documentation></element>
+    <element identifier="id-tbl-geosimulations_simulationjob" xsi:type="DataObject"><name xml:lang="en">geosimulations_simulationjob</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+state character varying(20)
+attempts smallint
+runner_job_id character varying(255)
+callback_token_hash character varying(64)
+upload_path character varying(1024)
+message character varying(500)
+error text
+available_at timestamp with time zone
+locked_by character varying(255)
+locked_at timestamp with time zone NULL
+dispatched_at timestamp with time zone NULL
+started_at timestamp with time zone NULL
+last_callback_at timestamp with time zone NULL
+finished_at timestamp with time zone NULL
+run_id uuid UNIQUE NULL -&gt; geosimulations_simulationrun
+runner_id uuid -&gt; geosimulations_simulationrunner
+comparison_id uuid UNIQUE NULL -&gt; geosimulations_simulationcomparison
+missed_polls smallint
+status_url character varying(1000)
+data_exports jsonb</documentation></element>
+    <element identifier="id-tbl-geosimulations_simulationmodel" xsi:type="DataObject"><name xml:lang="en">geosimulations_simulationmodel</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+key character varying(100) UNIQUE
+title character varying(255)
+summary text
+description text
+description_content jsonb
+status character varying(20)
+parameter_schema jsonb NULL
+default_parameters jsonb
+created_by_id integer NULL -&gt; auth_user
+organization_id uuid -&gt; organizations_organization
+preview_image_id uuid NULL -&gt; core_mediaasset
+runner_id uuid NULL -&gt; geosimulations_simulationrunner
+runner_version character varying(50)
+run_access character varying(20)
+visibility character varying(20)
+accepts_seed boolean
+package_output character varying(100)
+package_transmission character varying(10)
+process_inputs jsonb
+transfer_mode character varying(10)
+expected_outputs jsonb
+reference_layers jsonb
+reference_run_id uuid UNIQUE NULL -&gt; geosimulations_simulationrun
+reference_version character varying(100)
+data_needs jsonb</documentation></element>
+    <element identifier="id-tbl-geosimulations_simulationoutput" xsi:type="DataObject"><name xml:lang="en">geosimulations_simulationoutput</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+role character varying(100)
+kind character varying(20)
+title character varying(255)
+display_order integer
+data jsonb NULL
+metadata jsonb
+asset_id uuid NULL -&gt; geosimulations_simulationasset
+run_id uuid NULL -&gt; geosimulations_simulationrun
+style jsonb NULL
+legend jsonb NULL
+comparison_id uuid NULL -&gt; geosimulations_simulationcomparison</documentation></element>
+    <element identifier="id-tbl-geosimulations_simulationrun" xsi:type="DataObject"><name xml:lang="en">geosimulations_simulationrun</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+key character varying(200)
+title character varying(255)
+description text
+description_content jsonb
+model_version character varying(50)
+parameters jsonb
+params_hash character varying(64)
+seed bigint NULL
+status character varying(20)
+execution_state character varying(20)
+execution_error text
+time_start timestamp with time zone NULL
+time_end timestamp with time zone NULL
+timezone character varying(64)
+bounds jsonb NULL
+kpis jsonb
+manifest jsonb
+created_by_id integer NULL -&gt; auth_user
+model_id uuid -&gt; geosimulations_simulationmodel
+source_package_id uuid NULL -&gt; geosimulations_simulationasset
+runner_id uuid NULL -&gt; geosimulations_simulationrunner
+submitted_org_id uuid NULL -&gt; organizations_organization
+submitter_key character varying(64)
+visibility character varying(20)
+reference_version character varying(100)</documentation></element>
+    <element identifier="id-tbl-geosimulations_simulationrunner" xsi:type="DataObject"><name xml:lang="en">geosimulations_simulationrunner</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+name character varying(255)
+base_url character varying(500)
+token_encrypted text
+is_active boolean
+max_concurrent_jobs smallint
+timeout_minutes integer
+organization_id uuid -&gt; organizations_organization
+protocol character varying(30)
+result_hosts jsonb</documentation></element>
+    <element identifier="id-app-geostories" xsi:type="ApplicationComponent"><name xml:lang="en">geostories</name><documentation xml:lang="en">Django app geostories: 7 tables in api_schema</documentation></element>
+    <element identifier="id-tbl-geostories_geostory" xsi:type="DataObject"><name xml:lang="en">geostories_geostory</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+title character varying(255)
+summary text
+status character varying(20)
+author_id integer -&gt; auth_user
+campaign_id uuid -&gt; campaigns_campaign
+hero_image character varying(100) NULL
+hero_image_alt character varying(255)
+hero_image_storage_alias character varying(20)
+content jsonb
+about_author text</documentation></element>
+    <element identifier="id-tbl-geostories_geostorylayer" xsi:type="DataObject"><name xml:lang="en">geostories_geostorylayer</name><documentation xml:lang="en">id uuid PK
+display_order integer
+created_at timestamp with time zone
+geostory_id uuid -&gt; geostories_geostory
+layer_id uuid -&gt; geodata_providers_layer
+updated_at timestamp with time zone
+style_assignment_id uuid NULL -&gt; geodata_providers_layerstyle</documentation></element>
+    <element identifier="id-tbl-geostories_geostoryresultpresentation" xsi:type="DataObject"><name xml:lang="en">geostories_geostoryresultpresentation</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+caption character varying(255)
+view_type character varying(20)
+configuration jsonb
+output_id uuid -&gt; geosimulations_simulationoutput
+story_id uuid -&gt; geostories_geostory</documentation></element>
+    <element identifier="id-tbl-geostories_geostoryscene" xsi:type="DataObject"><name xml:lang="en">geostories_geostoryscene</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+order integer
+title character varying(255)
+caption text
+center_lng double precision NULL
+center_lat double precision NULL
+zoom double precision NULL
+bearing double precision
+pitch double precision
+bounds jsonb NULL
+transition character varying(10)
+duration_ms integer
+geostory_id uuid -&gt; geostories_geostory</documentation></element>
+    <element identifier="id-tbl-geostories_geostoryscenelayer" xsi:type="DataObject"><name xml:lang="en">geostories_geostoryscenelayer</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+source_kind character varying(30)
+render_layer_ids jsonb
+display_order integer
+opacity double precision
+feature_mode character varying(20)
+feature_id_attribute character varying(255)
+feature_ids jsonb
+layer_id uuid -&gt; geodata_providers_layer
+scene_id uuid -&gt; geostories_geostoryscene
+style_assignment_id uuid NULL -&gt; geodata_providers_layerstyle</documentation></element>
+    <element identifier="id-tbl-geostories_geostoryscenesimulation" xsi:type="DataObject"><name xml:lang="en">geostories_geostoryscenesimulation</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+show_replay boolean
+replay_start_s double precision NULL
+replay_end_s double precision NULL
+playback_rate double precision
+loop boolean
+run_id uuid -&gt; geosimulations_simulationrun
+scene_id uuid UNIQUE -&gt; geostories_geostoryscene
+display_order integer</documentation></element>
+    <element identifier="id-tbl-geostories_geostoryscenesimulation_map_outputs" xsi:type="DataObject"><name xml:lang="en">geostories_geostoryscenesimulation_map_outputs</name><documentation xml:lang="en">id bigint PK
+geostoryscenesimulation_id uuid -&gt; geostories_geostoryscenesimulation
+simulationoutput_id uuid -&gt; geosimulations_simulationoutput</documentation></element>
+    <element identifier="id-app-auth" xsi:type="ApplicationComponent"><name xml:lang="en">auth</name><documentation xml:lang="en">Django app auth: 6 tables in api_schema</documentation></element>
+    <element identifier="id-tbl-auth_group" xsi:type="DataObject"><name xml:lang="en">auth_group</name><documentation xml:lang="en">id integer PK
+name character varying(150) UNIQUE</documentation></element>
+    <element identifier="id-tbl-auth_group_permissions" xsi:type="DataObject"><name xml:lang="en">auth_group_permissions</name><documentation xml:lang="en">id bigint PK
+group_id integer -&gt; auth_group
+permission_id integer -&gt; auth_permission</documentation></element>
+    <element identifier="id-tbl-auth_permission" xsi:type="DataObject"><name xml:lang="en">auth_permission</name><documentation xml:lang="en">id integer PK
+name character varying(255)
+content_type_id integer -&gt; django_content_type
+codename character varying(100)</documentation></element>
+    <element identifier="id-tbl-auth_user" xsi:type="DataObject"><name xml:lang="en">auth_user</name><documentation xml:lang="en">id integer PK
+password character varying(128)
+last_login timestamp with time zone NULL
+is_superuser boolean
+username character varying(150) UNIQUE
+first_name character varying(150)
+last_name character varying(150)
+email character varying(254)
+is_staff boolean
+is_active boolean
+date_joined timestamp with time zone</documentation></element>
+    <element identifier="id-tbl-auth_user_groups" xsi:type="DataObject"><name xml:lang="en">auth_user_groups</name><documentation xml:lang="en">id bigint PK
+user_id integer -&gt; auth_user
+group_id integer -&gt; auth_group</documentation></element>
+    <element identifier="id-tbl-auth_user_user_permissions" xsi:type="DataObject"><name xml:lang="en">auth_user_user_permissions</name><documentation xml:lang="en">id bigint PK
+user_id integer -&gt; auth_user
+permission_id integer -&gt; auth_permission</documentation></element>
+    <element identifier="id-app-external_catalog" xsi:type="ApplicationComponent"><name xml:lang="en">external_catalog</name><documentation xml:lang="en">Django app external_catalog: 4 tables in api_schema</documentation></element>
+    <element identifier="id-tbl-external_catalog_category" xsi:type="DataObject"><name xml:lang="en">external_catalog_category</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+slug character varying(100) UNIQUE
+title character varying(200)
+description text
+display_order integer
+visibility character varying(20)
+is_active boolean
+created_by_id integer -&gt; auth_user
+organization_id uuid -&gt; organizations_organization</documentation></element>
+    <element identifier="id-tbl-external_catalog_categoryitem" xsi:type="DataObject"><name xml:lang="en">external_catalog_categoryitem</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+display_order integer
+title character varying(200)
+description text
+ogc_dataset_id character varying(200)
+default_properties jsonb
+default_filter jsonb
+sta_service_name character varying(200)
+sta_layer_name character varying(200)
+color character varying(7)
+min_zoom numeric(4,1) NULL
+availability_state character varying(20)
+feature_count integer NULL
+last_checked_at timestamp with time zone NULL
+last_check_error text
+category_id uuid -&gt; external_catalog_category
+created_by_id integer -&gt; auth_user
+service_id uuid -&gt; external_catalog_externalservice
+ogc_collection_id character varying(200)
+dataset_title character varying(500)</documentation></element>
+    <element identifier="id-tbl-external_catalog_externalservice" xsi:type="DataObject"><name xml:lang="en">external_catalog_externalservice</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+name character varying(100)
+slug character varying(100) UNIQUE
+service_type character varying(32)
+base_url character varying(500)
+mqtt_url character varying(500)
+title character varying(200)
+attribution character varying(300)
+description text
+visibility character varying(20)
+is_active boolean
+show_uncurated boolean
+allow_full_load boolean
+allow_live_updates boolean
+allow_server_filters boolean
+max_features integer NULL
+created_by_id integer -&gt; auth_user
+organization_id uuid -&gt; organizations_organization
+catalog_load_error text
+catalog_load_note text
+catalog_load_started_at timestamp with time zone NULL
+catalog_loaded_at timestamp with time zone NULL</documentation></element>
+    <element identifier="id-tbl-external_catalog_servicesource" xsi:type="DataObject"><name xml:lang="en">external_catalog_servicesource</name><documentation xml:lang="en">id bigint PK
+dataset_id character varying(200)
+dataset_title character varying(500)
+source_id character varying(200)
+title character varying(500)
+description text
+item_type character varying(50)
+geojson boolean
+count integer NULL
+themes jsonb
+harvested_at timestamp with time zone
+service_id uuid -&gt; external_catalog_externalservice</documentation></element>
+    <element identifier="id-app-socialaccount" xsi:type="ApplicationComponent"><name xml:lang="en">socialaccount</name><documentation xml:lang="en">Django app socialaccount: 4 tables in api_schema</documentation></element>
+    <element identifier="id-tbl-socialaccount_socialaccount" xsi:type="DataObject"><name xml:lang="en">socialaccount_socialaccount</name><documentation xml:lang="en">id integer PK
+provider character varying(200)
+uid character varying(191)
+last_login timestamp with time zone
+date_joined timestamp with time zone
+extra_data jsonb
+user_id integer -&gt; auth_user</documentation></element>
+    <element identifier="id-tbl-socialaccount_socialapp" xsi:type="DataObject"><name xml:lang="en">socialaccount_socialapp</name><documentation xml:lang="en">id integer PK
+provider character varying(30)
+name character varying(40)
+client_id character varying(191)
+secret character varying(191)
+key character varying(191)
+provider_id character varying(200)
+settings jsonb</documentation></element>
+    <element identifier="id-tbl-socialaccount_socialapp_sites" xsi:type="DataObject"><name xml:lang="en">socialaccount_socialapp_sites</name><documentation xml:lang="en">id bigint PK
+socialapp_id integer -&gt; socialaccount_socialapp
+site_id integer -&gt; django_site</documentation></element>
+    <element identifier="id-tbl-socialaccount_socialtoken" xsi:type="DataObject"><name xml:lang="en">socialaccount_socialtoken</name><documentation xml:lang="en">id integer PK
+token text
+token_secret text
+expires_at timestamp with time zone NULL
+account_id integer -&gt; socialaccount_socialaccount
+app_id integer NULL -&gt; socialaccount_socialapp</documentation></element>
+    <element identifier="id-app-feedback" xsi:type="ApplicationComponent"><name xml:lang="en">feedback</name><documentation xml:lang="en">Django app feedback: 3 tables in api_schema</documentation></element>
+    <element identifier="id-tbl-feedback_feedbacklayer" xsi:type="DataObject"><name xml:lang="en">feedback_feedbacklayer</name><documentation xml:lang="en">id uuid PK
+display_order integer
+created_at timestamp with time zone
+layer_id uuid -&gt; geodata_providers_layer
+feedback_id uuid -&gt; feedback_geofeedback
+updated_at timestamp with time zone</documentation></element>
+    <element identifier="id-tbl-feedback_feedbacksubmission" xsi:type="DataObject"><name xml:lang="en">feedback_feedbacksubmission</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+rating smallint NULL
+form_data jsonb NULL
+geometry geometry(Geometry,4326) NULL
+is_anonymized boolean
+feedback_id uuid -&gt; feedback_geofeedback
+submitted_by_id integer NULL -&gt; auth_user</documentation></element>
+    <element identifier="id-tbl-feedback_geofeedback" xsi:type="DataObject"><name xml:lang="en">feedback_geofeedback</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+title character varying(255)
+description text
+rating_enabled boolean
+form_enabled boolean
+allow_drawings boolean
+status character varying(20)
+visibility character varying(20)
+campaign_id uuid -&gt; campaigns_campaign
+created_by_id integer -&gt; auth_user
+custom_form_id bigint NULL -&gt; formbuilder_customform
+content jsonb</documentation></element>
+    <element identifier="id-app-footer" xsi:type="ApplicationComponent"><name xml:lang="en">footer</name><documentation xml:lang="en">Django app footer: 3 tables in api_schema</documentation></element>
+    <element identifier="id-tbl-footer_footer" xsi:type="DataObject"><name xml:lang="en">footer_footer</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+name character varying(120) UNIQUE
+is_published boolean
+publication_version bigint
+published_snapshot jsonb
+published_at timestamp with time zone NULL
+published_by_id integer NULL -&gt; auth_user</documentation></element>
+    <element identifier="id-tbl-footer_footerdocument" xsi:type="DataObject"><name xml:lang="en">footer_footerdocument</name><documentation xml:lang="en">id bigint PK
+created_at timestamp with time zone
+updated_at timestamp with time zone
+title character varying(120)
+slug character varying(80)
+content jsonb
+display_order smallint
+is_active boolean
+footer_id uuid -&gt; footer_footer</documentation></element>
+    <element identifier="id-tbl-footer_footerlogo" xsi:type="DataObject"><name xml:lang="en">footer_footerlogo</name><documentation xml:lang="en">id bigint PK
+created_at timestamp with time zone
+updated_at timestamp with time zone
+image character varying(100)
+alt_text character varying(255)
+destination_url character varying(500)
+display_order smallint
+is_active boolean
+footer_id uuid -&gt; footer_footer</documentation></element>
+    <element identifier="id-app-formbuilder" xsi:type="ApplicationComponent"><name xml:lang="en">formbuilder</name><documentation xml:lang="en">Django app formbuilder: 3 tables in api_schema</documentation></element>
+    <element identifier="id-tbl-formbuilder_customform" xsi:type="DataObject"><name xml:lang="en">formbuilder_customform</name><documentation xml:lang="en">id bigint PK
+name character varying(255)
+slug character varying(50) UNIQUE
+description text
+status character varying(20)
+json_schema jsonb
+created_at timestamp with time zone
+updated_at timestamp with time zone</documentation></element>
+    <element identifier="id-tbl-formbuilder_fieldoption" xsi:type="DataObject"><name xml:lang="en">formbuilder_fieldoption</name><documentation xml:lang="en">id bigint PK
+value character varying(255)
+label character varying(255)
+position integer
+is_default boolean
+field_id bigint -&gt; formbuilder_formfield</documentation></element>
+    <element identifier="id-tbl-formbuilder_formfield" xsi:type="DataObject"><name xml:lang="en">formbuilder_formfield</name><documentation xml:lang="en">id bigint PK
+label character varying(255)
+slug character varying(50)
+field_type character varying(20)
+position integer
+required boolean
+help_text character varying(512)
+placeholder character varying(255)
+default_value character varying(255)
+config jsonb
+created_at timestamp with time zone
+updated_at timestamp with time zone
+custom_form_id bigint -&gt; formbuilder_customform
+question text</documentation></element>
+    <element identifier="id-app-organizations" xsi:type="ApplicationComponent"><name xml:lang="en">organizations</name><documentation xml:lang="en">Django app organizations: 3 tables in api_schema</documentation></element>
+    <element identifier="id-tbl-organizations_organization" xsi:type="DataObject"><name xml:lang="en">organizations_organization</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+name character varying(255)
+slug character varying(50) UNIQUE
+keycloak_org_id character varying(255) UNIQUE NULL
+is_active boolean</documentation></element>
+    <element identifier="id-tbl-organizations_organizationappentitlement" xsi:type="DataObject"><name xml:lang="en">organizations_organizationappentitlement</name><documentation xml:lang="en">id bigint PK
+created_at timestamp with time zone
+updated_at timestamp with time zone
+app_label character varying(100)
+organization_id uuid -&gt; organizations_organization</documentation></element>
+    <element identifier="id-tbl-organizations_userauthorizationsnapshot" xsi:type="DataObject"><name xml:lang="en">organizations_userauthorizationsnapshot</name><documentation xml:lang="en">id bigint PK
+created_at timestamp with time zone
+updated_at timestamp with time zone
+org_roles jsonb
+default_org character varying(255)
+synced_at timestamp with time zone
+user_id integer UNIQUE -&gt; auth_user
+platform_exempt boolean</documentation></element>
+    <element identifier="id-app-account" xsi:type="ApplicationComponent"><name xml:lang="en">account</name><documentation xml:lang="en">Django app account: 2 tables in api_schema</documentation></element>
+    <element identifier="id-tbl-account_emailaddress" xsi:type="DataObject"><name xml:lang="en">account_emailaddress</name><documentation xml:lang="en">id integer PK
+email character varying(254)
+verified boolean
+primary boolean
+user_id integer -&gt; auth_user</documentation></element>
+    <element identifier="id-tbl-account_emailconfirmation" xsi:type="DataObject"><name xml:lang="en">account_emailconfirmation</name><documentation xml:lang="en">id integer PK
+created timestamp with time zone
+sent timestamp with time zone NULL
+key character varying(64) UNIQUE
+email_address_id integer -&gt; account_emailaddress</documentation></element>
+    <element identifier="id-app-no_model" xsi:type="ApplicationComponent"><name xml:lang="en">no_model</name><documentation xml:lang="en">Tables without a Django model: 2 tables in api_schema</documentation></element>
+    <element identifier="id-tbl-django_migrations" xsi:type="DataObject"><name xml:lang="en">django_migrations</name><documentation xml:lang="en">id bigint PK
+app character varying(255)
+name character varying(255)
+applied timestamp with time zone</documentation></element>
+    <element identifier="id-tbl-tosca_cache" xsi:type="DataObject"><name xml:lang="en">tosca_cache</name><documentation xml:lang="en">cache_key character varying(255) PK
+value text
+expires timestamp with time zone</documentation></element>
+    <element identifier="id-app-admin" xsi:type="ApplicationComponent"><name xml:lang="en">admin</name><documentation xml:lang="en">Django app admin: 1 table in api_schema</documentation></element>
+    <element identifier="id-tbl-django_admin_log" xsi:type="DataObject"><name xml:lang="en">django_admin_log</name><documentation xml:lang="en">id integer PK
+action_time timestamp with time zone
+object_id text NULL
+object_repr character varying(200)
+action_flag smallint
+change_message text
+content_type_id integer NULL -&gt; django_content_type
+user_id integer -&gt; auth_user</documentation></element>
+    <element identifier="id-app-authtoken" xsi:type="ApplicationComponent"><name xml:lang="en">authtoken</name><documentation xml:lang="en">Django app authtoken: 1 table in api_schema</documentation></element>
+    <element identifier="id-tbl-authtoken_token" xsi:type="DataObject"><name xml:lang="en">authtoken_token</name><documentation xml:lang="en">key character varying(40) PK
+created timestamp with time zone
+user_id integer UNIQUE -&gt; auth_user</documentation></element>
+    <element identifier="id-app-campaigns" xsi:type="ApplicationComponent"><name xml:lang="en">campaigns</name><documentation xml:lang="en">Django app campaigns: 1 table in api_schema</documentation></element>
+    <element identifier="id-tbl-campaigns_campaign" xsi:type="DataObject"><name xml:lang="en">campaigns_campaign</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+title character varying(255)
+summary text
+status character varying(20)
+visibility character varying(20)
+created_by_id integer -&gt; auth_user
+organization_id uuid -&gt; organizations_organization</documentation></element>
+    <element identifier="id-app-contenttypes" xsi:type="ApplicationComponent"><name xml:lang="en">contenttypes</name><documentation xml:lang="en">Django app contenttypes: 1 table in api_schema</documentation></element>
+    <element identifier="id-tbl-django_content_type" xsi:type="DataObject"><name xml:lang="en">django_content_type</name><documentation xml:lang="en">id integer PK
+app_label character varying(100)
+model character varying(100)</documentation></element>
+    <element identifier="id-app-core" xsi:type="ApplicationComponent"><name xml:lang="en">core</name><documentation xml:lang="en">Django app core: 1 table in api_schema</documentation></element>
+    <element identifier="id-tbl-core_mediaasset" xsi:type="DataObject"><name xml:lang="en">core_mediaasset</name><documentation xml:lang="en">id uuid PK
+created_at timestamp with time zone
+updated_at timestamp with time zone
+storage_path character varying(1024) UNIQUE
+original_name character varying(255)
+mime character varying(100)
+width integer
+height integer
+size bigint
+uploader_id integer NULL -&gt; auth_user
+campaign_id uuid NULL -&gt; campaigns_campaign
+owner_org_id uuid NULL -&gt; organizations_organization
+storage_alias character varying(20)</documentation></element>
+    <element identifier="id-app-featurelinks" xsi:type="ApplicationComponent"><name xml:lang="en">featurelinks</name><documentation xml:lang="en">Django app featurelinks: 1 table in api_schema</documentation></element>
+    <element identifier="id-tbl-featurelinks_featurelink" xsi:type="DataObject"><name xml:lang="en">featurelinks_featurelink</name><documentation xml:lang="en">created_at timestamp with time zone
+updated_at timestamp with time zone
+id uuid PK
+link_type character varying(20)
+source_object_id uuid
+target_object_id uuid
+campaign_id uuid -&gt; campaigns_campaign
+created_by_id integer -&gt; auth_user
+source_content_type_id integer -&gt; django_content_type
+target_content_type_id integer -&gt; django_content_type</documentation></element>
+    <element identifier="id-app-sessions" xsi:type="ApplicationComponent"><name xml:lang="en">sessions</name><documentation xml:lang="en">Django app sessions: 1 table in api_schema</documentation></element>
+    <element identifier="id-tbl-django_session" xsi:type="DataObject"><name xml:lang="en">django_session</name><documentation xml:lang="en">session_key character varying(40) PK
+session_data text
+expire_date timestamp with time zone</documentation></element>
+    <element identifier="id-app-sites" xsi:type="ApplicationComponent"><name xml:lang="en">sites</name><documentation xml:lang="en">Django app sites: 1 table in api_schema</documentation></element>
+    <element identifier="id-tbl-django_site" xsi:type="DataObject"><name xml:lang="en">django_site</name><documentation xml:lang="en">id integer PK
+domain character varying(100) UNIQUE
+name character varying(50)</documentation></element>
+    <element identifier="id-app-tosca_authentication" xsi:type="ApplicationComponent"><name xml:lang="en">tosca_authentication</name><documentation xml:lang="en">Django app tosca_authentication: 1 table in api_schema</documentation></element>
+    <element identifier="id-tbl-tosca_authentication_keycloakrole" xsi:type="DataObject"><name xml:lang="en">tosca_authentication_keycloakrole</name><documentation xml:lang="en">id bigint PK
+name character varying(255) UNIQUE
+project character varying(255)
+level character varying(16)
+source character varying(32)
+is_active boolean
+first_seen_at timestamp with time zone
+last_seen_at timestamp with time zone
+organization_id uuid -&gt; organizations_organization</documentation></element>
+  </elements>
+  <relationships>
+    <relationship identifier="id-acc-events_cultureeventprofile" source="id-app-events" target="id-tbl-events_cultureeventprofile" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-events_cultureeventprofile-event_id" source="id-tbl-events_cultureeventprofile" target="id-tbl-events_event" xsi:type="Association" isDirected="true"><name xml:lang="en">event_id</name></relationship>
+    <relationship identifier="id-acc-events_event" source="id-app-events" target="id-tbl-events_event" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-events_event-campaign_id" source="id-tbl-events_event" target="id-tbl-campaigns_campaign" xsi:type="Association" isDirected="true"><name xml:lang="en">campaign_id</name></relationship>
+    <relationship identifier="id-fk-events_event-organizer_id" source="id-tbl-events_event" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">organizer_id</name></relationship>
+    <relationship identifier="id-fk-events_event-series_id" source="id-tbl-events_event" target="id-tbl-events_eventseries" xsi:type="Association" isDirected="true"><name xml:lang="en">series_id</name></relationship>
+    <relationship identifier="id-fk-events_event-event_type_id" source="id-tbl-events_event" target="id-tbl-events_eventtype" xsi:type="Association" isDirected="true"><name xml:lang="en">event_type_id</name></relationship>
+    <relationship identifier="id-acc-events_eventlayer" source="id-app-events" target="id-tbl-events_eventlayer" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-events_eventlayer-event_id" source="id-tbl-events_eventlayer" target="id-tbl-events_event" xsi:type="Association" isDirected="true"><name xml:lang="en">event_id</name></relationship>
+    <relationship identifier="id-fk-events_eventlayer-layer_id" source="id-tbl-events_eventlayer" target="id-tbl-geodata_providers_layer" xsi:type="Association" isDirected="true"><name xml:lang="en">layer_id</name></relationship>
+    <relationship identifier="id-acc-events_eventseries" source="id-app-events" target="id-tbl-events_eventseries" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-events_eventseries-campaign_id" source="id-tbl-events_eventseries" target="id-tbl-campaigns_campaign" xsi:type="Association" isDirected="true"><name xml:lang="en">campaign_id</name></relationship>
+    <relationship identifier="id-fk-events_eventseries-event_type_id" source="id-tbl-events_eventseries" target="id-tbl-events_eventtype" xsi:type="Association" isDirected="true"><name xml:lang="en">event_type_id</name></relationship>
+    <relationship identifier="id-fk-events_eventseries-created_by_id" source="id-tbl-events_eventseries" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-acc-events_eventseriesdate" source="id-app-events" target="id-tbl-events_eventseriesdate" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-events_eventseriesdate-series_id" source="id-tbl-events_eventseriesdate" target="id-tbl-events_eventseries" xsi:type="Association" isDirected="true"><name xml:lang="en">series_id</name></relationship>
+    <relationship identifier="id-acc-events_eventterm" source="id-app-events" target="id-tbl-events_eventterm" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-events_eventterm-event_id" source="id-tbl-events_eventterm" target="id-tbl-events_event" xsi:type="Association" isDirected="true"><name xml:lang="en">event_id</name></relationship>
+    <relationship identifier="id-fk-events_eventterm-term_id" source="id-tbl-events_eventterm" target="id-tbl-events_taxonomyterm" xsi:type="Association" isDirected="true"><name xml:lang="en">term_id</name></relationship>
+    <relationship identifier="id-acc-events_eventtype" source="id-app-events" target="id-tbl-events_eventtype" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-acc-events_publichealtheventprofile" source="id-app-events" target="id-tbl-events_publichealtheventprofile" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-events_publichealtheventprofile-event_id" source="id-tbl-events_publichealtheventprofile" target="id-tbl-events_event" xsi:type="Association" isDirected="true"><name xml:lang="en">event_id</name></relationship>
+    <relationship identifier="id-acc-events_sportseventprofile" source="id-app-events" target="id-tbl-events_sportseventprofile" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-events_sportseventprofile-event_id" source="id-tbl-events_sportseventprofile" target="id-tbl-events_event" xsi:type="Association" isDirected="true"><name xml:lang="en">event_id</name></relationship>
+    <relationship identifier="id-acc-events_taxonomydimension" source="id-app-events" target="id-tbl-events_taxonomydimension" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-acc-events_taxonomyterm" source="id-app-events" target="id-tbl-events_taxonomyterm" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-events_taxonomyterm-dimension_id" source="id-tbl-events_taxonomyterm" target="id-tbl-events_taxonomydimension" xsi:type="Association" isDirected="true"><name xml:lang="en">dimension_id</name></relationship>
+    <relationship identifier="id-fk-events_taxonomyterm-parent_id" source="id-tbl-events_taxonomyterm" target="id-tbl-events_taxonomyterm" xsi:type="Association" isDirected="true"><name xml:lang="en">parent_id</name></relationship>
+    <relationship identifier="id-acc-geodata_providers_geodataengine" source="id-app-geodata_providers" target="id-tbl-geodata_providers_geodataengine" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geodata_providers_geodataengine-created_by_id" source="id-tbl-geodata_providers_geodataengine" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-acc-geodata_providers_geodataengine_organizations" source="id-app-geodata_providers" target="id-tbl-geodata_providers_geodataengine_organizations" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geodata_providers_geodataengine_organizations-geodataengine_id" source="id-tbl-geodata_providers_geodataengine_organizations" target="id-tbl-geodata_providers_geodataengine" xsi:type="Association" isDirected="true"><name xml:lang="en">geodataengine_id</name></relationship>
+    <relationship identifier="id-fk-geodata_providers_geodataengine_organizations-organization_id" source="id-tbl-geodata_providers_geodataengine_organizations" target="id-tbl-organizations_organization" xsi:type="Association" isDirected="true"><name xml:lang="en">organization_id</name></relationship>
+    <relationship identifier="id-acc-geodata_providers_layer" source="id-app-geodata_providers" target="id-tbl-geodata_providers_layer" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geodata_providers_layer-created_by_id" source="id-tbl-geodata_providers_layer" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-fk-geodata_providers_layer-store_id" source="id-tbl-geodata_providers_layer" target="id-tbl-geodata_providers_store" xsi:type="Association" isDirected="true"><name xml:lang="en">store_id</name></relationship>
+    <relationship identifier="id-fk-geodata_providers_layer-workspace_id" source="id-tbl-geodata_providers_layer" target="id-tbl-geodata_providers_workspace" xsi:type="Association" isDirected="true"><name xml:lang="en">workspace_id</name></relationship>
+    <relationship identifier="id-acc-geodata_providers_layergroup" source="id-app-geodata_providers" target="id-tbl-geodata_providers_layergroup" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geodata_providers_layergroup-created_by_id" source="id-tbl-geodata_providers_layergroup" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-fk-geodata_providers_layergroup-workspace_id" source="id-tbl-geodata_providers_layergroup" target="id-tbl-geodata_providers_workspace" xsi:type="Association" isDirected="true"><name xml:lang="en">workspace_id</name></relationship>
+    <relationship identifier="id-acc-geodata_providers_layergroupmember" source="id-app-geodata_providers" target="id-tbl-geodata_providers_layergroupmember" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geodata_providers_layergroupmember-group_id" source="id-tbl-geodata_providers_layergroupmember" target="id-tbl-geodata_providers_layergroup" xsi:type="Association" isDirected="true"><name xml:lang="en">group_id</name></relationship>
+    <relationship identifier="id-fk-geodata_providers_layergroupmember-layer_id" source="id-tbl-geodata_providers_layergroupmember" target="id-tbl-geodata_providers_layer" xsi:type="Association" isDirected="true"><name xml:lang="en">layer_id</name></relationship>
+    <relationship identifier="id-fk-geodata_providers_layergroupmember-style_assignment_id" source="id-tbl-geodata_providers_layergroupmember" target="id-tbl-geodata_providers_layerstyle" xsi:type="Association" isDirected="true"><name xml:lang="en">style_assignment_id</name></relationship>
+    <relationship identifier="id-acc-geodata_providers_layerstyle" source="id-app-geodata_providers" target="id-tbl-geodata_providers_layerstyle" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geodata_providers_layerstyle-created_by_id" source="id-tbl-geodata_providers_layerstyle" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-fk-geodata_providers_layerstyle-layer_id" source="id-tbl-geodata_providers_layerstyle" target="id-tbl-geodata_providers_layer" xsi:type="Association" isDirected="true"><name xml:lang="en">layer_id</name></relationship>
+    <relationship identifier="id-fk-geodata_providers_layerstyle-style_id" source="id-tbl-geodata_providers_layerstyle" target="id-tbl-geodata_providers_style" xsi:type="Association" isDirected="true"><name xml:lang="en">style_id</name></relationship>
+    <relationship identifier="id-acc-geodata_providers_spriteasset" source="id-app-geodata_providers" target="id-tbl-geodata_providers_spriteasset" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geodata_providers_spriteasset-created_by_id" source="id-tbl-geodata_providers_spriteasset" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-fk-geodata_providers_spriteasset-geodata_engine_id" source="id-tbl-geodata_providers_spriteasset" target="id-tbl-geodata_providers_geodataengine" xsi:type="Association" isDirected="true"><name xml:lang="en">geodata_engine_id</name></relationship>
+    <relationship identifier="id-fk-geodata_providers_spriteasset-workspace_id" source="id-tbl-geodata_providers_spriteasset" target="id-tbl-geodata_providers_workspace" xsi:type="Association" isDirected="true"><name xml:lang="en">workspace_id</name></relationship>
+    <relationship identifier="id-acc-geodata_providers_store" source="id-app-geodata_providers" target="id-tbl-geodata_providers_store" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geodata_providers_store-created_by_id" source="id-tbl-geodata_providers_store" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-fk-geodata_providers_store-geodata_engine_id" source="id-tbl-geodata_providers_store" target="id-tbl-geodata_providers_geodataengine" xsi:type="Association" isDirected="true"><name xml:lang="en">geodata_engine_id</name></relationship>
+    <relationship identifier="id-fk-geodata_providers_store-workspace_id" source="id-tbl-geodata_providers_store" target="id-tbl-geodata_providers_workspace" xsi:type="Association" isDirected="true"><name xml:lang="en">workspace_id</name></relationship>
+    <relationship identifier="id-acc-geodata_providers_style" source="id-app-geodata_providers" target="id-tbl-geodata_providers_style" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geodata_providers_style-created_by_id" source="id-tbl-geodata_providers_style" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-fk-geodata_providers_style-geodata_engine_id" source="id-tbl-geodata_providers_style" target="id-tbl-geodata_providers_geodataengine" xsi:type="Association" isDirected="true"><name xml:lang="en">geodata_engine_id</name></relationship>
+    <relationship identifier="id-fk-geodata_providers_style-workspace_id" source="id-tbl-geodata_providers_style" target="id-tbl-geodata_providers_workspace" xsi:type="Association" isDirected="true"><name xml:lang="en">workspace_id</name></relationship>
+    <relationship identifier="id-fk-geodata_providers_style-sprite_asset_id" source="id-tbl-geodata_providers_style" target="id-tbl-geodata_providers_spriteasset" xsi:type="Association" isDirected="true"><name xml:lang="en">sprite_asset_id</name></relationship>
+    <relationship identifier="id-acc-geodata_providers_workspace" source="id-app-geodata_providers" target="id-tbl-geodata_providers_workspace" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geodata_providers_workspace-created_by_id" source="id-tbl-geodata_providers_workspace" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-fk-geodata_providers_workspace-geodata_engine_id" source="id-tbl-geodata_providers_workspace" target="id-tbl-geodata_providers_geodataengine" xsi:type="Association" isDirected="true"><name xml:lang="en">geodata_engine_id</name></relationship>
+    <relationship identifier="id-fk-geodata_providers_workspace-organization_id" source="id-tbl-geodata_providers_workspace" target="id-tbl-organizations_organization" xsi:type="Association" isDirected="true"><name xml:lang="en">organization_id</name></relationship>
+    <relationship identifier="id-acc-geosimulations_simulationasset" source="id-app-geosimulations" target="id-tbl-geosimulations_simulationasset" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geosimulations_simulationasset-owner_org_id" source="id-tbl-geosimulations_simulationasset" target="id-tbl-organizations_organization" xsi:type="Association" isDirected="true"><name xml:lang="en">owner_org_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationasset-run_id" source="id-tbl-geosimulations_simulationasset" target="id-tbl-geosimulations_simulationrun" xsi:type="Association" isDirected="true"><name xml:lang="en">run_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationasset-comparison_id" source="id-tbl-geosimulations_simulationasset" target="id-tbl-geosimulations_simulationcomparison" xsi:type="Association" isDirected="true"><name xml:lang="en">comparison_id</name></relationship>
+    <relationship identifier="id-acc-geosimulations_simulationcomparison" source="id-app-geosimulations" target="id-tbl-geosimulations_simulationcomparison" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geosimulations_simulationcomparison-baseline_run_id" source="id-tbl-geosimulations_simulationcomparison" target="id-tbl-geosimulations_simulationrun" xsi:type="Association" isDirected="true"><name xml:lang="en">baseline_run_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationcomparison-candidate_run_id" source="id-tbl-geosimulations_simulationcomparison" target="id-tbl-geosimulations_simulationrun" xsi:type="Association" isDirected="true"><name xml:lang="en">candidate_run_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationcomparison-created_by_id" source="id-tbl-geosimulations_simulationcomparison" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationcomparison-model_id" source="id-tbl-geosimulations_simulationcomparison" target="id-tbl-geosimulations_simulationmodel" xsi:type="Association" isDirected="true"><name xml:lang="en">model_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationcomparison-source_package_id" source="id-tbl-geosimulations_simulationcomparison" target="id-tbl-geosimulations_simulationasset" xsi:type="Association" isDirected="true"><name xml:lang="en">source_package_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationcomparison-submitted_org_id" source="id-tbl-geosimulations_simulationcomparison" target="id-tbl-organizations_organization" xsi:type="Association" isDirected="true"><name xml:lang="en">submitted_org_id</name></relationship>
+    <relationship identifier="id-acc-geosimulations_simulationdatabinding" source="id-app-geosimulations" target="id-tbl-geosimulations_simulationdatabinding" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geosimulations_simulationdatabinding-layer_id" source="id-tbl-geosimulations_simulationdatabinding" target="id-tbl-geodata_providers_layer" xsi:type="Association" isDirected="true"><name xml:lang="en">layer_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationdatabinding-model_id" source="id-tbl-geosimulations_simulationdatabinding" target="id-tbl-geosimulations_simulationmodel" xsi:type="Association" isDirected="true"><name xml:lang="en">model_id</name></relationship>
+    <relationship identifier="id-acc-geosimulations_simulationjob" source="id-app-geosimulations" target="id-tbl-geosimulations_simulationjob" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geosimulations_simulationjob-run_id" source="id-tbl-geosimulations_simulationjob" target="id-tbl-geosimulations_simulationrun" xsi:type="Association" isDirected="true"><name xml:lang="en">run_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationjob-runner_id" source="id-tbl-geosimulations_simulationjob" target="id-tbl-geosimulations_simulationrunner" xsi:type="Association" isDirected="true"><name xml:lang="en">runner_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationjob-comparison_id" source="id-tbl-geosimulations_simulationjob" target="id-tbl-geosimulations_simulationcomparison" xsi:type="Association" isDirected="true"><name xml:lang="en">comparison_id</name></relationship>
+    <relationship identifier="id-acc-geosimulations_simulationmodel" source="id-app-geosimulations" target="id-tbl-geosimulations_simulationmodel" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geosimulations_simulationmodel-created_by_id" source="id-tbl-geosimulations_simulationmodel" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationmodel-organization_id" source="id-tbl-geosimulations_simulationmodel" target="id-tbl-organizations_organization" xsi:type="Association" isDirected="true"><name xml:lang="en">organization_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationmodel-preview_image_id" source="id-tbl-geosimulations_simulationmodel" target="id-tbl-core_mediaasset" xsi:type="Association" isDirected="true"><name xml:lang="en">preview_image_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationmodel-runner_id" source="id-tbl-geosimulations_simulationmodel" target="id-tbl-geosimulations_simulationrunner" xsi:type="Association" isDirected="true"><name xml:lang="en">runner_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationmodel-reference_run_id" source="id-tbl-geosimulations_simulationmodel" target="id-tbl-geosimulations_simulationrun" xsi:type="Association" isDirected="true"><name xml:lang="en">reference_run_id</name></relationship>
+    <relationship identifier="id-acc-geosimulations_simulationoutput" source="id-app-geosimulations" target="id-tbl-geosimulations_simulationoutput" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geosimulations_simulationoutput-asset_id" source="id-tbl-geosimulations_simulationoutput" target="id-tbl-geosimulations_simulationasset" xsi:type="Association" isDirected="true"><name xml:lang="en">asset_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationoutput-run_id" source="id-tbl-geosimulations_simulationoutput" target="id-tbl-geosimulations_simulationrun" xsi:type="Association" isDirected="true"><name xml:lang="en">run_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationoutput-comparison_id" source="id-tbl-geosimulations_simulationoutput" target="id-tbl-geosimulations_simulationcomparison" xsi:type="Association" isDirected="true"><name xml:lang="en">comparison_id</name></relationship>
+    <relationship identifier="id-acc-geosimulations_simulationrun" source="id-app-geosimulations" target="id-tbl-geosimulations_simulationrun" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geosimulations_simulationrun-created_by_id" source="id-tbl-geosimulations_simulationrun" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationrun-model_id" source="id-tbl-geosimulations_simulationrun" target="id-tbl-geosimulations_simulationmodel" xsi:type="Association" isDirected="true"><name xml:lang="en">model_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationrun-source_package_id" source="id-tbl-geosimulations_simulationrun" target="id-tbl-geosimulations_simulationasset" xsi:type="Association" isDirected="true"><name xml:lang="en">source_package_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationrun-runner_id" source="id-tbl-geosimulations_simulationrun" target="id-tbl-geosimulations_simulationrunner" xsi:type="Association" isDirected="true"><name xml:lang="en">runner_id</name></relationship>
+    <relationship identifier="id-fk-geosimulations_simulationrun-submitted_org_id" source="id-tbl-geosimulations_simulationrun" target="id-tbl-organizations_organization" xsi:type="Association" isDirected="true"><name xml:lang="en">submitted_org_id</name></relationship>
+    <relationship identifier="id-acc-geosimulations_simulationrunner" source="id-app-geosimulations" target="id-tbl-geosimulations_simulationrunner" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geosimulations_simulationrunner-organization_id" source="id-tbl-geosimulations_simulationrunner" target="id-tbl-organizations_organization" xsi:type="Association" isDirected="true"><name xml:lang="en">organization_id</name></relationship>
+    <relationship identifier="id-acc-geostories_geostory" source="id-app-geostories" target="id-tbl-geostories_geostory" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geostories_geostory-author_id" source="id-tbl-geostories_geostory" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">author_id</name></relationship>
+    <relationship identifier="id-fk-geostories_geostory-campaign_id" source="id-tbl-geostories_geostory" target="id-tbl-campaigns_campaign" xsi:type="Association" isDirected="true"><name xml:lang="en">campaign_id</name></relationship>
+    <relationship identifier="id-acc-geostories_geostorylayer" source="id-app-geostories" target="id-tbl-geostories_geostorylayer" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geostories_geostorylayer-geostory_id" source="id-tbl-geostories_geostorylayer" target="id-tbl-geostories_geostory" xsi:type="Association" isDirected="true"><name xml:lang="en">geostory_id</name></relationship>
+    <relationship identifier="id-fk-geostories_geostorylayer-layer_id" source="id-tbl-geostories_geostorylayer" target="id-tbl-geodata_providers_layer" xsi:type="Association" isDirected="true"><name xml:lang="en">layer_id</name></relationship>
+    <relationship identifier="id-fk-geostories_geostorylayer-style_assignment_id" source="id-tbl-geostories_geostorylayer" target="id-tbl-geodata_providers_layerstyle" xsi:type="Association" isDirected="true"><name xml:lang="en">style_assignment_id</name></relationship>
+    <relationship identifier="id-acc-geostories_geostoryresultpresentation" source="id-app-geostories" target="id-tbl-geostories_geostoryresultpresentation" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geostories_geostoryresultpresentation-output_id" source="id-tbl-geostories_geostoryresultpresentation" target="id-tbl-geosimulations_simulationoutput" xsi:type="Association" isDirected="true"><name xml:lang="en">output_id</name></relationship>
+    <relationship identifier="id-fk-geostories_geostoryresultpresentation-story_id" source="id-tbl-geostories_geostoryresultpresentation" target="id-tbl-geostories_geostory" xsi:type="Association" isDirected="true"><name xml:lang="en">story_id</name></relationship>
+    <relationship identifier="id-acc-geostories_geostoryscene" source="id-app-geostories" target="id-tbl-geostories_geostoryscene" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geostories_geostoryscene-geostory_id" source="id-tbl-geostories_geostoryscene" target="id-tbl-geostories_geostory" xsi:type="Association" isDirected="true"><name xml:lang="en">geostory_id</name></relationship>
+    <relationship identifier="id-acc-geostories_geostoryscenelayer" source="id-app-geostories" target="id-tbl-geostories_geostoryscenelayer" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geostories_geostoryscenelayer-layer_id" source="id-tbl-geostories_geostoryscenelayer" target="id-tbl-geodata_providers_layer" xsi:type="Association" isDirected="true"><name xml:lang="en">layer_id</name></relationship>
+    <relationship identifier="id-fk-geostories_geostoryscenelayer-scene_id" source="id-tbl-geostories_geostoryscenelayer" target="id-tbl-geostories_geostoryscene" xsi:type="Association" isDirected="true"><name xml:lang="en">scene_id</name></relationship>
+    <relationship identifier="id-fk-geostories_geostoryscenelayer-style_assignment_id" source="id-tbl-geostories_geostoryscenelayer" target="id-tbl-geodata_providers_layerstyle" xsi:type="Association" isDirected="true"><name xml:lang="en">style_assignment_id</name></relationship>
+    <relationship identifier="id-acc-geostories_geostoryscenesimulation" source="id-app-geostories" target="id-tbl-geostories_geostoryscenesimulation" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geostories_geostoryscenesimulation-run_id" source="id-tbl-geostories_geostoryscenesimulation" target="id-tbl-geosimulations_simulationrun" xsi:type="Association" isDirected="true"><name xml:lang="en">run_id</name></relationship>
+    <relationship identifier="id-fk-geostories_geostoryscenesimulation-scene_id" source="id-tbl-geostories_geostoryscenesimulation" target="id-tbl-geostories_geostoryscene" xsi:type="Association" isDirected="true"><name xml:lang="en">scene_id</name></relationship>
+    <relationship identifier="id-acc-geostories_geostoryscenesimulation_map_outputs" source="id-app-geostories" target="id-tbl-geostories_geostoryscenesimulation_map_outputs" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-geostories_geostoryscenesimulation_map_outputs-geostoryscenesimulation_id" source="id-tbl-geostories_geostoryscenesimulation_map_outputs" target="id-tbl-geostories_geostoryscenesimulation" xsi:type="Association" isDirected="true"><name xml:lang="en">geostoryscenesimulation_id</name></relationship>
+    <relationship identifier="id-fk-geostories_geostoryscenesimulation_map_outputs-simulationoutput_id" source="id-tbl-geostories_geostoryscenesimulation_map_outputs" target="id-tbl-geosimulations_simulationoutput" xsi:type="Association" isDirected="true"><name xml:lang="en">simulationoutput_id</name></relationship>
+    <relationship identifier="id-acc-auth_group" source="id-app-auth" target="id-tbl-auth_group" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-acc-auth_group_permissions" source="id-app-auth" target="id-tbl-auth_group_permissions" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-auth_group_permissions-group_id" source="id-tbl-auth_group_permissions" target="id-tbl-auth_group" xsi:type="Association" isDirected="true"><name xml:lang="en">group_id</name></relationship>
+    <relationship identifier="id-fk-auth_group_permissions-permission_id" source="id-tbl-auth_group_permissions" target="id-tbl-auth_permission" xsi:type="Association" isDirected="true"><name xml:lang="en">permission_id</name></relationship>
+    <relationship identifier="id-acc-auth_permission" source="id-app-auth" target="id-tbl-auth_permission" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-auth_permission-content_type_id" source="id-tbl-auth_permission" target="id-tbl-django_content_type" xsi:type="Association" isDirected="true"><name xml:lang="en">content_type_id</name></relationship>
+    <relationship identifier="id-acc-auth_user" source="id-app-auth" target="id-tbl-auth_user" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-acc-auth_user_groups" source="id-app-auth" target="id-tbl-auth_user_groups" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-auth_user_groups-user_id" source="id-tbl-auth_user_groups" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">user_id</name></relationship>
+    <relationship identifier="id-fk-auth_user_groups-group_id" source="id-tbl-auth_user_groups" target="id-tbl-auth_group" xsi:type="Association" isDirected="true"><name xml:lang="en">group_id</name></relationship>
+    <relationship identifier="id-acc-auth_user_user_permissions" source="id-app-auth" target="id-tbl-auth_user_user_permissions" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-auth_user_user_permissions-user_id" source="id-tbl-auth_user_user_permissions" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">user_id</name></relationship>
+    <relationship identifier="id-fk-auth_user_user_permissions-permission_id" source="id-tbl-auth_user_user_permissions" target="id-tbl-auth_permission" xsi:type="Association" isDirected="true"><name xml:lang="en">permission_id</name></relationship>
+    <relationship identifier="id-acc-external_catalog_category" source="id-app-external_catalog" target="id-tbl-external_catalog_category" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-external_catalog_category-created_by_id" source="id-tbl-external_catalog_category" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-fk-external_catalog_category-organization_id" source="id-tbl-external_catalog_category" target="id-tbl-organizations_organization" xsi:type="Association" isDirected="true"><name xml:lang="en">organization_id</name></relationship>
+    <relationship identifier="id-acc-external_catalog_categoryitem" source="id-app-external_catalog" target="id-tbl-external_catalog_categoryitem" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-external_catalog_categoryitem-category_id" source="id-tbl-external_catalog_categoryitem" target="id-tbl-external_catalog_category" xsi:type="Association" isDirected="true"><name xml:lang="en">category_id</name></relationship>
+    <relationship identifier="id-fk-external_catalog_categoryitem-created_by_id" source="id-tbl-external_catalog_categoryitem" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-fk-external_catalog_categoryitem-service_id" source="id-tbl-external_catalog_categoryitem" target="id-tbl-external_catalog_externalservice" xsi:type="Association" isDirected="true"><name xml:lang="en">service_id</name></relationship>
+    <relationship identifier="id-acc-external_catalog_externalservice" source="id-app-external_catalog" target="id-tbl-external_catalog_externalservice" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-external_catalog_externalservice-created_by_id" source="id-tbl-external_catalog_externalservice" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-fk-external_catalog_externalservice-organization_id" source="id-tbl-external_catalog_externalservice" target="id-tbl-organizations_organization" xsi:type="Association" isDirected="true"><name xml:lang="en">organization_id</name></relationship>
+    <relationship identifier="id-acc-external_catalog_servicesource" source="id-app-external_catalog" target="id-tbl-external_catalog_servicesource" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-external_catalog_servicesource-service_id" source="id-tbl-external_catalog_servicesource" target="id-tbl-external_catalog_externalservice" xsi:type="Association" isDirected="true"><name xml:lang="en">service_id</name></relationship>
+    <relationship identifier="id-acc-socialaccount_socialaccount" source="id-app-socialaccount" target="id-tbl-socialaccount_socialaccount" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-socialaccount_socialaccount-user_id" source="id-tbl-socialaccount_socialaccount" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">user_id</name></relationship>
+    <relationship identifier="id-acc-socialaccount_socialapp" source="id-app-socialaccount" target="id-tbl-socialaccount_socialapp" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-acc-socialaccount_socialapp_sites" source="id-app-socialaccount" target="id-tbl-socialaccount_socialapp_sites" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-socialaccount_socialapp_sites-socialapp_id" source="id-tbl-socialaccount_socialapp_sites" target="id-tbl-socialaccount_socialapp" xsi:type="Association" isDirected="true"><name xml:lang="en">socialapp_id</name></relationship>
+    <relationship identifier="id-fk-socialaccount_socialapp_sites-site_id" source="id-tbl-socialaccount_socialapp_sites" target="id-tbl-django_site" xsi:type="Association" isDirected="true"><name xml:lang="en">site_id</name></relationship>
+    <relationship identifier="id-acc-socialaccount_socialtoken" source="id-app-socialaccount" target="id-tbl-socialaccount_socialtoken" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-socialaccount_socialtoken-account_id" source="id-tbl-socialaccount_socialtoken" target="id-tbl-socialaccount_socialaccount" xsi:type="Association" isDirected="true"><name xml:lang="en">account_id</name></relationship>
+    <relationship identifier="id-fk-socialaccount_socialtoken-app_id" source="id-tbl-socialaccount_socialtoken" target="id-tbl-socialaccount_socialapp" xsi:type="Association" isDirected="true"><name xml:lang="en">app_id</name></relationship>
+    <relationship identifier="id-acc-feedback_feedbacklayer" source="id-app-feedback" target="id-tbl-feedback_feedbacklayer" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-feedback_feedbacklayer-layer_id" source="id-tbl-feedback_feedbacklayer" target="id-tbl-geodata_providers_layer" xsi:type="Association" isDirected="true"><name xml:lang="en">layer_id</name></relationship>
+    <relationship identifier="id-fk-feedback_feedbacklayer-feedback_id" source="id-tbl-feedback_feedbacklayer" target="id-tbl-feedback_geofeedback" xsi:type="Association" isDirected="true"><name xml:lang="en">feedback_id</name></relationship>
+    <relationship identifier="id-acc-feedback_feedbacksubmission" source="id-app-feedback" target="id-tbl-feedback_feedbacksubmission" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-feedback_feedbacksubmission-feedback_id" source="id-tbl-feedback_feedbacksubmission" target="id-tbl-feedback_geofeedback" xsi:type="Association" isDirected="true"><name xml:lang="en">feedback_id</name></relationship>
+    <relationship identifier="id-fk-feedback_feedbacksubmission-submitted_by_id" source="id-tbl-feedback_feedbacksubmission" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">submitted_by_id</name></relationship>
+    <relationship identifier="id-acc-feedback_geofeedback" source="id-app-feedback" target="id-tbl-feedback_geofeedback" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-feedback_geofeedback-campaign_id" source="id-tbl-feedback_geofeedback" target="id-tbl-campaigns_campaign" xsi:type="Association" isDirected="true"><name xml:lang="en">campaign_id</name></relationship>
+    <relationship identifier="id-fk-feedback_geofeedback-created_by_id" source="id-tbl-feedback_geofeedback" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-fk-feedback_geofeedback-custom_form_id" source="id-tbl-feedback_geofeedback" target="id-tbl-formbuilder_customform" xsi:type="Association" isDirected="true"><name xml:lang="en">custom_form_id</name></relationship>
+    <relationship identifier="id-acc-footer_footer" source="id-app-footer" target="id-tbl-footer_footer" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-footer_footer-published_by_id" source="id-tbl-footer_footer" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">published_by_id</name></relationship>
+    <relationship identifier="id-acc-footer_footerdocument" source="id-app-footer" target="id-tbl-footer_footerdocument" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-footer_footerdocument-footer_id" source="id-tbl-footer_footerdocument" target="id-tbl-footer_footer" xsi:type="Association" isDirected="true"><name xml:lang="en">footer_id</name></relationship>
+    <relationship identifier="id-acc-footer_footerlogo" source="id-app-footer" target="id-tbl-footer_footerlogo" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-footer_footerlogo-footer_id" source="id-tbl-footer_footerlogo" target="id-tbl-footer_footer" xsi:type="Association" isDirected="true"><name xml:lang="en">footer_id</name></relationship>
+    <relationship identifier="id-acc-formbuilder_customform" source="id-app-formbuilder" target="id-tbl-formbuilder_customform" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-acc-formbuilder_fieldoption" source="id-app-formbuilder" target="id-tbl-formbuilder_fieldoption" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-formbuilder_fieldoption-field_id" source="id-tbl-formbuilder_fieldoption" target="id-tbl-formbuilder_formfield" xsi:type="Association" isDirected="true"><name xml:lang="en">field_id</name></relationship>
+    <relationship identifier="id-acc-formbuilder_formfield" source="id-app-formbuilder" target="id-tbl-formbuilder_formfield" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-formbuilder_formfield-custom_form_id" source="id-tbl-formbuilder_formfield" target="id-tbl-formbuilder_customform" xsi:type="Association" isDirected="true"><name xml:lang="en">custom_form_id</name></relationship>
+    <relationship identifier="id-acc-organizations_organization" source="id-app-organizations" target="id-tbl-organizations_organization" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-acc-organizations_organizationappentitlement" source="id-app-organizations" target="id-tbl-organizations_organizationappentitlement" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-organizations_organizationappentitlement-organization_id" source="id-tbl-organizations_organizationappentitlement" target="id-tbl-organizations_organization" xsi:type="Association" isDirected="true"><name xml:lang="en">organization_id</name></relationship>
+    <relationship identifier="id-acc-organizations_userauthorizationsnapshot" source="id-app-organizations" target="id-tbl-organizations_userauthorizationsnapshot" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-organizations_userauthorizationsnapshot-user_id" source="id-tbl-organizations_userauthorizationsnapshot" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">user_id</name></relationship>
+    <relationship identifier="id-acc-account_emailaddress" source="id-app-account" target="id-tbl-account_emailaddress" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-account_emailaddress-user_id" source="id-tbl-account_emailaddress" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">user_id</name></relationship>
+    <relationship identifier="id-acc-account_emailconfirmation" source="id-app-account" target="id-tbl-account_emailconfirmation" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-account_emailconfirmation-email_address_id" source="id-tbl-account_emailconfirmation" target="id-tbl-account_emailaddress" xsi:type="Association" isDirected="true"><name xml:lang="en">email_address_id</name></relationship>
+    <relationship identifier="id-acc-django_migrations" source="id-app-no_model" target="id-tbl-django_migrations" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-acc-tosca_cache" source="id-app-no_model" target="id-tbl-tosca_cache" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-acc-django_admin_log" source="id-app-admin" target="id-tbl-django_admin_log" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-django_admin_log-content_type_id" source="id-tbl-django_admin_log" target="id-tbl-django_content_type" xsi:type="Association" isDirected="true"><name xml:lang="en">content_type_id</name></relationship>
+    <relationship identifier="id-fk-django_admin_log-user_id" source="id-tbl-django_admin_log" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">user_id</name></relationship>
+    <relationship identifier="id-acc-authtoken_token" source="id-app-authtoken" target="id-tbl-authtoken_token" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-authtoken_token-user_id" source="id-tbl-authtoken_token" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">user_id</name></relationship>
+    <relationship identifier="id-acc-campaigns_campaign" source="id-app-campaigns" target="id-tbl-campaigns_campaign" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-campaigns_campaign-created_by_id" source="id-tbl-campaigns_campaign" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-fk-campaigns_campaign-organization_id" source="id-tbl-campaigns_campaign" target="id-tbl-organizations_organization" xsi:type="Association" isDirected="true"><name xml:lang="en">organization_id</name></relationship>
+    <relationship identifier="id-acc-django_content_type" source="id-app-contenttypes" target="id-tbl-django_content_type" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-acc-core_mediaasset" source="id-app-core" target="id-tbl-core_mediaasset" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-core_mediaasset-uploader_id" source="id-tbl-core_mediaasset" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">uploader_id</name></relationship>
+    <relationship identifier="id-fk-core_mediaasset-campaign_id" source="id-tbl-core_mediaasset" target="id-tbl-campaigns_campaign" xsi:type="Association" isDirected="true"><name xml:lang="en">campaign_id</name></relationship>
+    <relationship identifier="id-fk-core_mediaasset-owner_org_id" source="id-tbl-core_mediaasset" target="id-tbl-organizations_organization" xsi:type="Association" isDirected="true"><name xml:lang="en">owner_org_id</name></relationship>
+    <relationship identifier="id-acc-featurelinks_featurelink" source="id-app-featurelinks" target="id-tbl-featurelinks_featurelink" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-featurelinks_featurelink-campaign_id" source="id-tbl-featurelinks_featurelink" target="id-tbl-campaigns_campaign" xsi:type="Association" isDirected="true"><name xml:lang="en">campaign_id</name></relationship>
+    <relationship identifier="id-fk-featurelinks_featurelink-created_by_id" source="id-tbl-featurelinks_featurelink" target="id-tbl-auth_user" xsi:type="Association" isDirected="true"><name xml:lang="en">created_by_id</name></relationship>
+    <relationship identifier="id-fk-featurelinks_featurelink-source_content_type_id" source="id-tbl-featurelinks_featurelink" target="id-tbl-django_content_type" xsi:type="Association" isDirected="true"><name xml:lang="en">source_content_type_id</name></relationship>
+    <relationship identifier="id-fk-featurelinks_featurelink-target_content_type_id" source="id-tbl-featurelinks_featurelink" target="id-tbl-django_content_type" xsi:type="Association" isDirected="true"><name xml:lang="en">target_content_type_id</name></relationship>
+    <relationship identifier="id-acc-django_session" source="id-app-sessions" target="id-tbl-django_session" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-acc-django_site" source="id-app-sites" target="id-tbl-django_site" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-acc-tosca_authentication_keycloakrole" source="id-app-tosca_authentication" target="id-tbl-tosca_authentication_keycloakrole" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-fk-tosca_authentication_keycloakrole-organization_id" source="id-tbl-tosca_authentication_keycloakrole" target="id-tbl-organizations_organization" xsi:type="Association" isDirected="true"><name xml:lang="en">organization_id</name></relationship>
+  </relationships>
+  <views>
+    <diagrams>
+      <view identifier="id-view-schema" xsi:type="Diagram">
+        <name xml:lang="en">Data model (api_schema)</name>
+        <documentation xml:lang="en">Tables grouped by Django app. Foreign keys to auth_user exist in the model but are not drawn.</documentation>
+        <node identifier="id-n-app-events" elementRef="id-app-events" xsi:type="Element" x="0" y="0" w="940" h="265"><node identifier="id-n-events_cultureeventprofile" elementRef="id-tbl-events_cultureeventprofile" xsi:type="Element" x="20" y="40" w="210" h="55"/><node identifier="id-n-events_event" elementRef="id-tbl-events_event" xsi:type="Element" x="250" y="40" w="210" h="55"/><node identifier="id-n-events_eventlayer" elementRef="id-tbl-events_eventlayer" xsi:type="Element" x="480" y="40" w="210" h="55"/><node identifier="id-n-events_eventseries" elementRef="id-tbl-events_eventseries" xsi:type="Element" x="710" y="40" w="210" h="55"/><node identifier="id-n-events_eventseriesdate" elementRef="id-tbl-events_eventseriesdate" xsi:type="Element" x="20" y="115" w="210" h="55"/><node identifier="id-n-events_eventterm" elementRef="id-tbl-events_eventterm" xsi:type="Element" x="250" y="115" w="210" h="55"/><node identifier="id-n-events_eventtype" elementRef="id-tbl-events_eventtype" xsi:type="Element" x="480" y="115" w="210" h="55"/><node identifier="id-n-events_publichealtheventprofile" elementRef="id-tbl-events_publichealtheventprofile" xsi:type="Element" x="710" y="115" w="210" h="55"/><node identifier="id-n-events_sportseventprofile" elementRef="id-tbl-events_sportseventprofile" xsi:type="Element" x="20" y="190" w="210" h="55"/><node identifier="id-n-events_taxonomydimension" elementRef="id-tbl-events_taxonomydimension" xsi:type="Element" x="250" y="190" w="210" h="55"/><node identifier="id-n-events_taxonomyterm" elementRef="id-tbl-events_taxonomyterm" xsi:type="Element" x="480" y="190" w="210" h="55"/></node>
+        <node identifier="id-n-app-geodata_providers" elementRef="id-app-geodata_providers" xsi:type="Element" x="1000" y="0" w="940" h="265"><node identifier="id-n-geodata_providers_geodataengine" elementRef="id-tbl-geodata_providers_geodataengine" xsi:type="Element" x="1020" y="40" w="210" h="55"/><node identifier="id-n-geodata_providers_geodataengine_organizations" elementRef="id-tbl-geodata_providers_geodataengine_organizations" xsi:type="Element" x="1250" y="40" w="210" h="55"/><node identifier="id-n-geodata_providers_layer" elementRef="id-tbl-geodata_providers_layer" xsi:type="Element" x="1480" y="40" w="210" h="55"/><node identifier="id-n-geodata_providers_layergroup" elementRef="id-tbl-geodata_providers_layergroup" xsi:type="Element" x="1710" y="40" w="210" h="55"/><node identifier="id-n-geodata_providers_layergroupmember" elementRef="id-tbl-geodata_providers_layergroupmember" xsi:type="Element" x="1020" y="115" w="210" h="55"/><node identifier="id-n-geodata_providers_layerstyle" elementRef="id-tbl-geodata_providers_layerstyle" xsi:type="Element" x="1250" y="115" w="210" h="55"/><node identifier="id-n-geodata_providers_spriteasset" elementRef="id-tbl-geodata_providers_spriteasset" xsi:type="Element" x="1480" y="115" w="210" h="55"/><node identifier="id-n-geodata_providers_store" elementRef="id-tbl-geodata_providers_store" xsi:type="Element" x="1710" y="115" w="210" h="55"/><node identifier="id-n-geodata_providers_style" elementRef="id-tbl-geodata_providers_style" xsi:type="Element" x="1020" y="190" w="210" h="55"/><node identifier="id-n-geodata_providers_workspace" elementRef="id-tbl-geodata_providers_workspace" xsi:type="Element" x="1250" y="190" w="210" h="55"/></node>
+        <node identifier="id-n-app-geosimulations" elementRef="id-app-geosimulations" xsi:type="Element" x="0" y="325" w="710" h="265"><node identifier="id-n-geosimulations_simulationasset" elementRef="id-tbl-geosimulations_simulationasset" xsi:type="Element" x="20" y="365" w="210" h="55"/><node identifier="id-n-geosimulations_simulationcomparison" elementRef="id-tbl-geosimulations_simulationcomparison" xsi:type="Element" x="250" y="365" w="210" h="55"/><node identifier="id-n-geosimulations_simulationdatabinding" elementRef="id-tbl-geosimulations_simulationdatabinding" xsi:type="Element" x="480" y="365" w="210" h="55"/><node identifier="id-n-geosimulations_simulationjob" elementRef="id-tbl-geosimulations_simulationjob" xsi:type="Element" x="20" y="440" w="210" h="55"/><node identifier="id-n-geosimulations_simulationmodel" elementRef="id-tbl-geosimulations_simulationmodel" xsi:type="Element" x="250" y="440" w="210" h="55"/><node identifier="id-n-geosimulations_simulationoutput" elementRef="id-tbl-geosimulations_simulationoutput" xsi:type="Element" x="480" y="440" w="210" h="55"/><node identifier="id-n-geosimulations_simulationrun" elementRef="id-tbl-geosimulations_simulationrun" xsi:type="Element" x="20" y="515" w="210" h="55"/><node identifier="id-n-geosimulations_simulationrunner" elementRef="id-tbl-geosimulations_simulationrunner" xsi:type="Element" x="250" y="515" w="210" h="55"/></node>
+        <node identifier="id-n-app-geostories" elementRef="id-app-geostories" xsi:type="Element" x="770" y="325" w="710" h="265"><node identifier="id-n-geostories_geostory" elementRef="id-tbl-geostories_geostory" xsi:type="Element" x="790" y="365" w="210" h="55"/><node identifier="id-n-geostories_geostorylayer" elementRef="id-tbl-geostories_geostorylayer" xsi:type="Element" x="1020" y="365" w="210" h="55"/><node identifier="id-n-geostories_geostoryresultpresentation" elementRef="id-tbl-geostories_geostoryresultpresentation" xsi:type="Element" x="1250" y="365" w="210" h="55"/><node identifier="id-n-geostories_geostoryscene" elementRef="id-tbl-geostories_geostoryscene" xsi:type="Element" x="790" y="440" w="210" h="55"/><node identifier="id-n-geostories_geostoryscenelayer" elementRef="id-tbl-geostories_geostoryscenelayer" xsi:type="Element" x="1020" y="440" w="210" h="55"/><node identifier="id-n-geostories_geostoryscenesimulation" elementRef="id-tbl-geostories_geostoryscenesimulation" xsi:type="Element" x="1250" y="440" w="210" h="55"/><node identifier="id-n-geostories_geostoryscenesimulation_map_outputs" elementRef="id-tbl-geostories_geostoryscenesimulation_map_outputs" xsi:type="Element" x="790" y="515" w="210" h="55"/></node>
+        <node identifier="id-n-app-auth" elementRef="id-app-auth" xsi:type="Element" x="1540" y="325" w="710" h="190"><node identifier="id-n-auth_group" elementRef="id-tbl-auth_group" xsi:type="Element" x="1560" y="365" w="210" h="55"/><node identifier="id-n-auth_group_permissions" elementRef="id-tbl-auth_group_permissions" xsi:type="Element" x="1790" y="365" w="210" h="55"/><node identifier="id-n-auth_permission" elementRef="id-tbl-auth_permission" xsi:type="Element" x="2020" y="365" w="210" h="55"/><node identifier="id-n-auth_user" elementRef="id-tbl-auth_user" xsi:type="Element" x="1560" y="440" w="210" h="55"/><node identifier="id-n-auth_user_groups" elementRef="id-tbl-auth_user_groups" xsi:type="Element" x="1790" y="440" w="210" h="55"/><node identifier="id-n-auth_user_user_permissions" elementRef="id-tbl-auth_user_user_permissions" xsi:type="Element" x="2020" y="440" w="210" h="55"/></node>
+        <node identifier="id-n-app-external_catalog" elementRef="id-app-external_catalog" xsi:type="Element" x="0" y="650" w="480" h="190"><node identifier="id-n-external_catalog_category" elementRef="id-tbl-external_catalog_category" xsi:type="Element" x="20" y="690" w="210" h="55"/><node identifier="id-n-external_catalog_categoryitem" elementRef="id-tbl-external_catalog_categoryitem" xsi:type="Element" x="250" y="690" w="210" h="55"/><node identifier="id-n-external_catalog_externalservice" elementRef="id-tbl-external_catalog_externalservice" xsi:type="Element" x="20" y="765" w="210" h="55"/><node identifier="id-n-external_catalog_servicesource" elementRef="id-tbl-external_catalog_servicesource" xsi:type="Element" x="250" y="765" w="210" h="55"/></node>
+        <node identifier="id-n-app-socialaccount" elementRef="id-app-socialaccount" xsi:type="Element" x="540" y="650" w="480" h="190"><node identifier="id-n-socialaccount_socialaccount" elementRef="id-tbl-socialaccount_socialaccount" xsi:type="Element" x="560" y="690" w="210" h="55"/><node identifier="id-n-socialaccount_socialapp" elementRef="id-tbl-socialaccount_socialapp" xsi:type="Element" x="790" y="690" w="210" h="55"/><node identifier="id-n-socialaccount_socialapp_sites" elementRef="id-tbl-socialaccount_socialapp_sites" xsi:type="Element" x="560" y="765" w="210" h="55"/><node identifier="id-n-socialaccount_socialtoken" elementRef="id-tbl-socialaccount_socialtoken" xsi:type="Element" x="790" y="765" w="210" h="55"/></node>
+        <node identifier="id-n-app-feedback" elementRef="id-app-feedback" xsi:type="Element" x="1080" y="650" w="480" h="190"><node identifier="id-n-feedback_feedbacklayer" elementRef="id-tbl-feedback_feedbacklayer" xsi:type="Element" x="1100" y="690" w="210" h="55"/><node identifier="id-n-feedback_feedbacksubmission" elementRef="id-tbl-feedback_feedbacksubmission" xsi:type="Element" x="1330" y="690" w="210" h="55"/><node identifier="id-n-feedback_geofeedback" elementRef="id-tbl-feedback_geofeedback" xsi:type="Element" x="1100" y="765" w="210" h="55"/></node>
+        <node identifier="id-n-app-footer" elementRef="id-app-footer" xsi:type="Element" x="1620" y="650" w="480" h="190"><node identifier="id-n-footer_footer" elementRef="id-tbl-footer_footer" xsi:type="Element" x="1640" y="690" w="210" h="55"/><node identifier="id-n-footer_footerdocument" elementRef="id-tbl-footer_footerdocument" xsi:type="Element" x="1870" y="690" w="210" h="55"/><node identifier="id-n-footer_footerlogo" elementRef="id-tbl-footer_footerlogo" xsi:type="Element" x="1640" y="765" w="210" h="55"/></node>
+        <node identifier="id-n-app-formbuilder" elementRef="id-app-formbuilder" xsi:type="Element" x="0" y="900" w="480" h="190"><node identifier="id-n-formbuilder_customform" elementRef="id-tbl-formbuilder_customform" xsi:type="Element" x="20" y="940" w="210" h="55"/><node identifier="id-n-formbuilder_fieldoption" elementRef="id-tbl-formbuilder_fieldoption" xsi:type="Element" x="250" y="940" w="210" h="55"/><node identifier="id-n-formbuilder_formfield" elementRef="id-tbl-formbuilder_formfield" xsi:type="Element" x="20" y="1015" w="210" h="55"/></node>
+        <node identifier="id-n-app-organizations" elementRef="id-app-organizations" xsi:type="Element" x="540" y="900" w="480" h="190"><node identifier="id-n-organizations_organization" elementRef="id-tbl-organizations_organization" xsi:type="Element" x="560" y="940" w="210" h="55"/><node identifier="id-n-organizations_organizationappentitlement" elementRef="id-tbl-organizations_organizationappentitlement" xsi:type="Element" x="790" y="940" w="210" h="55"/><node identifier="id-n-organizations_userauthorizationsnapshot" elementRef="id-tbl-organizations_userauthorizationsnapshot" xsi:type="Element" x="560" y="1015" w="210" h="55"/></node>
+        <node identifier="id-n-app-account" elementRef="id-app-account" xsi:type="Element" x="1080" y="900" w="480" h="115"><node identifier="id-n-account_emailaddress" elementRef="id-tbl-account_emailaddress" xsi:type="Element" x="1100" y="940" w="210" h="55"/><node identifier="id-n-account_emailconfirmation" elementRef="id-tbl-account_emailconfirmation" xsi:type="Element" x="1330" y="940" w="210" h="55"/></node>
+        <node identifier="id-n-app-no_model" elementRef="id-app-no_model" xsi:type="Element" x="1620" y="900" w="480" h="115"><node identifier="id-n-django_migrations" elementRef="id-tbl-django_migrations" xsi:type="Element" x="1640" y="940" w="210" h="55"/><node identifier="id-n-tosca_cache" elementRef="id-tbl-tosca_cache" xsi:type="Element" x="1870" y="940" w="210" h="55"/></node>
+        <node identifier="id-n-app-admin" elementRef="id-app-admin" xsi:type="Element" x="0" y="1150" w="250" h="115"><node identifier="id-n-django_admin_log" elementRef="id-tbl-django_admin_log" xsi:type="Element" x="20" y="1190" w="210" h="55"/></node>
+        <node identifier="id-n-app-authtoken" elementRef="id-app-authtoken" xsi:type="Element" x="310" y="1150" w="250" h="115"><node identifier="id-n-authtoken_token" elementRef="id-tbl-authtoken_token" xsi:type="Element" x="330" y="1190" w="210" h="55"/></node>
+        <node identifier="id-n-app-campaigns" elementRef="id-app-campaigns" xsi:type="Element" x="620" y="1150" w="250" h="115"><node identifier="id-n-campaigns_campaign" elementRef="id-tbl-campaigns_campaign" xsi:type="Element" x="640" y="1190" w="210" h="55"/></node>
+        <node identifier="id-n-app-contenttypes" elementRef="id-app-contenttypes" xsi:type="Element" x="930" y="1150" w="250" h="115"><node identifier="id-n-django_content_type" elementRef="id-tbl-django_content_type" xsi:type="Element" x="950" y="1190" w="210" h="55"/></node>
+        <node identifier="id-n-app-core" elementRef="id-app-core" xsi:type="Element" x="1240" y="1150" w="250" h="115"><node identifier="id-n-core_mediaasset" elementRef="id-tbl-core_mediaasset" xsi:type="Element" x="1260" y="1190" w="210" h="55"/></node>
+        <node identifier="id-n-app-featurelinks" elementRef="id-app-featurelinks" xsi:type="Element" x="1550" y="1150" w="250" h="115"><node identifier="id-n-featurelinks_featurelink" elementRef="id-tbl-featurelinks_featurelink" xsi:type="Element" x="1570" y="1190" w="210" h="55"/></node>
+        <node identifier="id-n-app-sessions" elementRef="id-app-sessions" xsi:type="Element" x="1860" y="1150" w="250" h="115"><node identifier="id-n-django_session" elementRef="id-tbl-django_session" xsi:type="Element" x="1880" y="1190" w="210" h="55"/></node>
+        <node identifier="id-n-app-sites" elementRef="id-app-sites" xsi:type="Element" x="0" y="1325" w="250" h="115"><node identifier="id-n-django_site" elementRef="id-tbl-django_site" xsi:type="Element" x="20" y="1365" w="210" h="55"/></node>
+        <node identifier="id-n-app-tosca_authentication" elementRef="id-app-tosca_authentication" xsi:type="Element" x="310" y="1325" w="250" h="115"><node identifier="id-n-tosca_authentication_keycloakrole" elementRef="id-tbl-tosca_authentication_keycloakrole" xsi:type="Element" x="330" y="1365" w="210" h="55"/></node>
+        <connection identifier="id-c-events_cultureeventprofile-event_id" relationshipRef="id-fk-events_cultureeventprofile-event_id" xsi:type="Relationship" source="id-n-events_cultureeventprofile" target="id-n-events_event"/>
+        <connection identifier="id-c-events_event-campaign_id" relationshipRef="id-fk-events_event-campaign_id" xsi:type="Relationship" source="id-n-events_event" target="id-n-campaigns_campaign"/>
+        <connection identifier="id-c-events_event-series_id" relationshipRef="id-fk-events_event-series_id" xsi:type="Relationship" source="id-n-events_event" target="id-n-events_eventseries"/>
+        <connection identifier="id-c-events_event-event_type_id" relationshipRef="id-fk-events_event-event_type_id" xsi:type="Relationship" source="id-n-events_event" target="id-n-events_eventtype"/>
+        <connection identifier="id-c-events_eventlayer-event_id" relationshipRef="id-fk-events_eventlayer-event_id" xsi:type="Relationship" source="id-n-events_eventlayer" target="id-n-events_event"/>
+        <connection identifier="id-c-events_eventlayer-layer_id" relationshipRef="id-fk-events_eventlayer-layer_id" xsi:type="Relationship" source="id-n-events_eventlayer" target="id-n-geodata_providers_layer"/>
+        <connection identifier="id-c-events_eventseries-campaign_id" relationshipRef="id-fk-events_eventseries-campaign_id" xsi:type="Relationship" source="id-n-events_eventseries" target="id-n-campaigns_campaign"/>
+        <connection identifier="id-c-events_eventseries-event_type_id" relationshipRef="id-fk-events_eventseries-event_type_id" xsi:type="Relationship" source="id-n-events_eventseries" target="id-n-events_eventtype"/>
+        <connection identifier="id-c-events_eventseriesdate-series_id" relationshipRef="id-fk-events_eventseriesdate-series_id" xsi:type="Relationship" source="id-n-events_eventseriesdate" target="id-n-events_eventseries"/>
+        <connection identifier="id-c-events_eventterm-event_id" relationshipRef="id-fk-events_eventterm-event_id" xsi:type="Relationship" source="id-n-events_eventterm" target="id-n-events_event"/>
+        <connection identifier="id-c-events_eventterm-term_id" relationshipRef="id-fk-events_eventterm-term_id" xsi:type="Relationship" source="id-n-events_eventterm" target="id-n-events_taxonomyterm"/>
+        <connection identifier="id-c-events_publichealtheventprofile-event_id" relationshipRef="id-fk-events_publichealtheventprofile-event_id" xsi:type="Relationship" source="id-n-events_publichealtheventprofile" target="id-n-events_event"/>
+        <connection identifier="id-c-events_sportseventprofile-event_id" relationshipRef="id-fk-events_sportseventprofile-event_id" xsi:type="Relationship" source="id-n-events_sportseventprofile" target="id-n-events_event"/>
+        <connection identifier="id-c-events_taxonomyterm-dimension_id" relationshipRef="id-fk-events_taxonomyterm-dimension_id" xsi:type="Relationship" source="id-n-events_taxonomyterm" target="id-n-events_taxonomydimension"/>
+        <connection identifier="id-c-events_taxonomyterm-parent_id" relationshipRef="id-fk-events_taxonomyterm-parent_id" xsi:type="Relationship" source="id-n-events_taxonomyterm" target="id-n-events_taxonomyterm"/>
+        <connection identifier="id-c-geodata_providers_geodataengine_organizations-geodataengine_id" relationshipRef="id-fk-geodata_providers_geodataengine_organizations-geodataengine_id" xsi:type="Relationship" source="id-n-geodata_providers_geodataengine_organizations" target="id-n-geodata_providers_geodataengine"/>
+        <connection identifier="id-c-geodata_providers_geodataengine_organizations-organization_id" relationshipRef="id-fk-geodata_providers_geodataengine_organizations-organization_id" xsi:type="Relationship" source="id-n-geodata_providers_geodataengine_organizations" target="id-n-organizations_organization"/>
+        <connection identifier="id-c-geodata_providers_layer-store_id" relationshipRef="id-fk-geodata_providers_layer-store_id" xsi:type="Relationship" source="id-n-geodata_providers_layer" target="id-n-geodata_providers_store"/>
+        <connection identifier="id-c-geodata_providers_layer-workspace_id" relationshipRef="id-fk-geodata_providers_layer-workspace_id" xsi:type="Relationship" source="id-n-geodata_providers_layer" target="id-n-geodata_providers_workspace"/>
+        <connection identifier="id-c-geodata_providers_layergroup-workspace_id" relationshipRef="id-fk-geodata_providers_layergroup-workspace_id" xsi:type="Relationship" source="id-n-geodata_providers_layergroup" target="id-n-geodata_providers_workspace"/>
+        <connection identifier="id-c-geodata_providers_layergroupmember-group_id" relationshipRef="id-fk-geodata_providers_layergroupmember-group_id" xsi:type="Relationship" source="id-n-geodata_providers_layergroupmember" target="id-n-geodata_providers_layergroup"/>
+        <connection identifier="id-c-geodata_providers_layergroupmember-layer_id" relationshipRef="id-fk-geodata_providers_layergroupmember-layer_id" xsi:type="Relationship" source="id-n-geodata_providers_layergroupmember" target="id-n-geodata_providers_layer"/>
+        <connection identifier="id-c-geodata_providers_layergroupmember-style_assignment_id" relationshipRef="id-fk-geodata_providers_layergroupmember-style_assignment_id" xsi:type="Relationship" source="id-n-geodata_providers_layergroupmember" target="id-n-geodata_providers_layerstyle"/>
+        <connection identifier="id-c-geodata_providers_layerstyle-layer_id" relationshipRef="id-fk-geodata_providers_layerstyle-layer_id" xsi:type="Relationship" source="id-n-geodata_providers_layerstyle" target="id-n-geodata_providers_layer"/>
+        <connection identifier="id-c-geodata_providers_layerstyle-style_id" relationshipRef="id-fk-geodata_providers_layerstyle-style_id" xsi:type="Relationship" source="id-n-geodata_providers_layerstyle" target="id-n-geodata_providers_style"/>
+        <connection identifier="id-c-geodata_providers_spriteasset-geodata_engine_id" relationshipRef="id-fk-geodata_providers_spriteasset-geodata_engine_id" xsi:type="Relationship" source="id-n-geodata_providers_spriteasset" target="id-n-geodata_providers_geodataengine"/>
+        <connection identifier="id-c-geodata_providers_spriteasset-workspace_id" relationshipRef="id-fk-geodata_providers_spriteasset-workspace_id" xsi:type="Relationship" source="id-n-geodata_providers_spriteasset" target="id-n-geodata_providers_workspace"/>
+        <connection identifier="id-c-geodata_providers_store-geodata_engine_id" relationshipRef="id-fk-geodata_providers_store-geodata_engine_id" xsi:type="Relationship" source="id-n-geodata_providers_store" target="id-n-geodata_providers_geodataengine"/>
+        <connection identifier="id-c-geodata_providers_store-workspace_id" relationshipRef="id-fk-geodata_providers_store-workspace_id" xsi:type="Relationship" source="id-n-geodata_providers_store" target="id-n-geodata_providers_workspace"/>
+        <connection identifier="id-c-geodata_providers_style-geodata_engine_id" relationshipRef="id-fk-geodata_providers_style-geodata_engine_id" xsi:type="Relationship" source="id-n-geodata_providers_style" target="id-n-geodata_providers_geodataengine"/>
+        <connection identifier="id-c-geodata_providers_style-workspace_id" relationshipRef="id-fk-geodata_providers_style-workspace_id" xsi:type="Relationship" source="id-n-geodata_providers_style" target="id-n-geodata_providers_workspace"/>
+        <connection identifier="id-c-geodata_providers_style-sprite_asset_id" relationshipRef="id-fk-geodata_providers_style-sprite_asset_id" xsi:type="Relationship" source="id-n-geodata_providers_style" target="id-n-geodata_providers_spriteasset"/>
+        <connection identifier="id-c-geodata_providers_workspace-geodata_engine_id" relationshipRef="id-fk-geodata_providers_workspace-geodata_engine_id" xsi:type="Relationship" source="id-n-geodata_providers_workspace" target="id-n-geodata_providers_geodataengine"/>
+        <connection identifier="id-c-geodata_providers_workspace-organization_id" relationshipRef="id-fk-geodata_providers_workspace-organization_id" xsi:type="Relationship" source="id-n-geodata_providers_workspace" target="id-n-organizations_organization"/>
+        <connection identifier="id-c-geosimulations_simulationasset-owner_org_id" relationshipRef="id-fk-geosimulations_simulationasset-owner_org_id" xsi:type="Relationship" source="id-n-geosimulations_simulationasset" target="id-n-organizations_organization"/>
+        <connection identifier="id-c-geosimulations_simulationasset-run_id" relationshipRef="id-fk-geosimulations_simulationasset-run_id" xsi:type="Relationship" source="id-n-geosimulations_simulationasset" target="id-n-geosimulations_simulationrun"/>
+        <connection identifier="id-c-geosimulations_simulationasset-comparison_id" relationshipRef="id-fk-geosimulations_simulationasset-comparison_id" xsi:type="Relationship" source="id-n-geosimulations_simulationasset" target="id-n-geosimulations_simulationcomparison"/>
+        <connection identifier="id-c-geosimulations_simulationcomparison-baseline_run_id" relationshipRef="id-fk-geosimulations_simulationcomparison-baseline_run_id" xsi:type="Relationship" source="id-n-geosimulations_simulationcomparison" target="id-n-geosimulations_simulationrun"/>
+        <connection identifier="id-c-geosimulations_simulationcomparison-candidate_run_id" relationshipRef="id-fk-geosimulations_simulationcomparison-candidate_run_id" xsi:type="Relationship" source="id-n-geosimulations_simulationcomparison" target="id-n-geosimulations_simulationrun"/>
+        <connection identifier="id-c-geosimulations_simulationcomparison-model_id" relationshipRef="id-fk-geosimulations_simulationcomparison-model_id" xsi:type="Relationship" source="id-n-geosimulations_simulationcomparison" target="id-n-geosimulations_simulationmodel"/>
+        <connection identifier="id-c-geosimulations_simulationcomparison-source_package_id" relationshipRef="id-fk-geosimulations_simulationcomparison-source_package_id" xsi:type="Relationship" source="id-n-geosimulations_simulationcomparison" target="id-n-geosimulations_simulationasset"/>
+        <connection identifier="id-c-geosimulations_simulationcomparison-submitted_org_id" relationshipRef="id-fk-geosimulations_simulationcomparison-submitted_org_id" xsi:type="Relationship" source="id-n-geosimulations_simulationcomparison" target="id-n-organizations_organization"/>
+        <connection identifier="id-c-geosimulations_simulationdatabinding-layer_id" relationshipRef="id-fk-geosimulations_simulationdatabinding-layer_id" xsi:type="Relationship" source="id-n-geosimulations_simulationdatabinding" target="id-n-geodata_providers_layer"/>
+        <connection identifier="id-c-geosimulations_simulationdatabinding-model_id" relationshipRef="id-fk-geosimulations_simulationdatabinding-model_id" xsi:type="Relationship" source="id-n-geosimulations_simulationdatabinding" target="id-n-geosimulations_simulationmodel"/>
+        <connection identifier="id-c-geosimulations_simulationjob-run_id" relationshipRef="id-fk-geosimulations_simulationjob-run_id" xsi:type="Relationship" source="id-n-geosimulations_simulationjob" target="id-n-geosimulations_simulationrun"/>
+        <connection identifier="id-c-geosimulations_simulationjob-runner_id" relationshipRef="id-fk-geosimulations_simulationjob-runner_id" xsi:type="Relationship" source="id-n-geosimulations_simulationjob" target="id-n-geosimulations_simulationrunner"/>
+        <connection identifier="id-c-geosimulations_simulationjob-comparison_id" relationshipRef="id-fk-geosimulations_simulationjob-comparison_id" xsi:type="Relationship" source="id-n-geosimulations_simulationjob" target="id-n-geosimulations_simulationcomparison"/>
+        <connection identifier="id-c-geosimulations_simulationmodel-organization_id" relationshipRef="id-fk-geosimulations_simulationmodel-organization_id" xsi:type="Relationship" source="id-n-geosimulations_simulationmodel" target="id-n-organizations_organization"/>
+        <connection identifier="id-c-geosimulations_simulationmodel-preview_image_id" relationshipRef="id-fk-geosimulations_simulationmodel-preview_image_id" xsi:type="Relationship" source="id-n-geosimulations_simulationmodel" target="id-n-core_mediaasset"/>
+        <connection identifier="id-c-geosimulations_simulationmodel-runner_id" relationshipRef="id-fk-geosimulations_simulationmodel-runner_id" xsi:type="Relationship" source="id-n-geosimulations_simulationmodel" target="id-n-geosimulations_simulationrunner"/>
+        <connection identifier="id-c-geosimulations_simulationmodel-reference_run_id" relationshipRef="id-fk-geosimulations_simulationmodel-reference_run_id" xsi:type="Relationship" source="id-n-geosimulations_simulationmodel" target="id-n-geosimulations_simulationrun"/>
+        <connection identifier="id-c-geosimulations_simulationoutput-asset_id" relationshipRef="id-fk-geosimulations_simulationoutput-asset_id" xsi:type="Relationship" source="id-n-geosimulations_simulationoutput" target="id-n-geosimulations_simulationasset"/>
+        <connection identifier="id-c-geosimulations_simulationoutput-run_id" relationshipRef="id-fk-geosimulations_simulationoutput-run_id" xsi:type="Relationship" source="id-n-geosimulations_simulationoutput" target="id-n-geosimulations_simulationrun"/>
+        <connection identifier="id-c-geosimulations_simulationoutput-comparison_id" relationshipRef="id-fk-geosimulations_simulationoutput-comparison_id" xsi:type="Relationship" source="id-n-geosimulations_simulationoutput" target="id-n-geosimulations_simulationcomparison"/>
+        <connection identifier="id-c-geosimulations_simulationrun-model_id" relationshipRef="id-fk-geosimulations_simulationrun-model_id" xsi:type="Relationship" source="id-n-geosimulations_simulationrun" target="id-n-geosimulations_simulationmodel"/>
+        <connection identifier="id-c-geosimulations_simulationrun-source_package_id" relationshipRef="id-fk-geosimulations_simulationrun-source_package_id" xsi:type="Relationship" source="id-n-geosimulations_simulationrun" target="id-n-geosimulations_simulationasset"/>
+        <connection identifier="id-c-geosimulations_simulationrun-runner_id" relationshipRef="id-fk-geosimulations_simulationrun-runner_id" xsi:type="Relationship" source="id-n-geosimulations_simulationrun" target="id-n-geosimulations_simulationrunner"/>
+        <connection identifier="id-c-geosimulations_simulationrun-submitted_org_id" relationshipRef="id-fk-geosimulations_simulationrun-submitted_org_id" xsi:type="Relationship" source="id-n-geosimulations_simulationrun" target="id-n-organizations_organization"/>
+        <connection identifier="id-c-geosimulations_simulationrunner-organization_id" relationshipRef="id-fk-geosimulations_simulationrunner-organization_id" xsi:type="Relationship" source="id-n-geosimulations_simulationrunner" target="id-n-organizations_organization"/>
+        <connection identifier="id-c-geostories_geostory-campaign_id" relationshipRef="id-fk-geostories_geostory-campaign_id" xsi:type="Relationship" source="id-n-geostories_geostory" target="id-n-campaigns_campaign"/>
+        <connection identifier="id-c-geostories_geostorylayer-geostory_id" relationshipRef="id-fk-geostories_geostorylayer-geostory_id" xsi:type="Relationship" source="id-n-geostories_geostorylayer" target="id-n-geostories_geostory"/>
+        <connection identifier="id-c-geostories_geostorylayer-layer_id" relationshipRef="id-fk-geostories_geostorylayer-layer_id" xsi:type="Relationship" source="id-n-geostories_geostorylayer" target="id-n-geodata_providers_layer"/>
+        <connection identifier="id-c-geostories_geostorylayer-style_assignment_id" relationshipRef="id-fk-geostories_geostorylayer-style_assignment_id" xsi:type="Relationship" source="id-n-geostories_geostorylayer" target="id-n-geodata_providers_layerstyle"/>
+        <connection identifier="id-c-geostories_geostoryresultpresentation-output_id" relationshipRef="id-fk-geostories_geostoryresultpresentation-output_id" xsi:type="Relationship" source="id-n-geostories_geostoryresultpresentation" target="id-n-geosimulations_simulationoutput"/>
+        <connection identifier="id-c-geostories_geostoryresultpresentation-story_id" relationshipRef="id-fk-geostories_geostoryresultpresentation-story_id" xsi:type="Relationship" source="id-n-geostories_geostoryresultpresentation" target="id-n-geostories_geostory"/>
+        <connection identifier="id-c-geostories_geostoryscene-geostory_id" relationshipRef="id-fk-geostories_geostoryscene-geostory_id" xsi:type="Relationship" source="id-n-geostories_geostoryscene" target="id-n-geostories_geostory"/>
+        <connection identifier="id-c-geostories_geostoryscenelayer-layer_id" relationshipRef="id-fk-geostories_geostoryscenelayer-layer_id" xsi:type="Relationship" source="id-n-geostories_geostoryscenelayer" target="id-n-geodata_providers_layer"/>
+        <connection identifier="id-c-geostories_geostoryscenelayer-scene_id" relationshipRef="id-fk-geostories_geostoryscenelayer-scene_id" xsi:type="Relationship" source="id-n-geostories_geostoryscenelayer" target="id-n-geostories_geostoryscene"/>
+        <connection identifier="id-c-geostories_geostoryscenelayer-style_assignment_id" relationshipRef="id-fk-geostories_geostoryscenelayer-style_assignment_id" xsi:type="Relationship" source="id-n-geostories_geostoryscenelayer" target="id-n-geodata_providers_layerstyle"/>
+        <connection identifier="id-c-geostories_geostoryscenesimulation-run_id" relationshipRef="id-fk-geostories_geostoryscenesimulation-run_id" xsi:type="Relationship" source="id-n-geostories_geostoryscenesimulation" target="id-n-geosimulations_simulationrun"/>
+        <connection identifier="id-c-geostories_geostoryscenesimulation-scene_id" relationshipRef="id-fk-geostories_geostoryscenesimulation-scene_id" xsi:type="Relationship" source="id-n-geostories_geostoryscenesimulation" target="id-n-geostories_geostoryscene"/>
+        <connection identifier="id-c-geostories_geostoryscenesimulation_map_outputs-geostoryscenesimulation_id" relationshipRef="id-fk-geostories_geostoryscenesimulation_map_outputs-geostoryscenesimulation_id" xsi:type="Relationship" source="id-n-geostories_geostoryscenesimulation_map_outputs" target="id-n-geostories_geostoryscenesimulation"/>
+        <connection identifier="id-c-geostories_geostoryscenesimulation_map_outputs-simulationoutput_id" relationshipRef="id-fk-geostories_geostoryscenesimulation_map_outputs-simulationoutput_id" xsi:type="Relationship" source="id-n-geostories_geostoryscenesimulation_map_outputs" target="id-n-geosimulations_simulationoutput"/>
+        <connection identifier="id-c-auth_group_permissions-group_id" relationshipRef="id-fk-auth_group_permissions-group_id" xsi:type="Relationship" source="id-n-auth_group_permissions" target="id-n-auth_group"/>
+        <connection identifier="id-c-auth_group_permissions-permission_id" relationshipRef="id-fk-auth_group_permissions-permission_id" xsi:type="Relationship" source="id-n-auth_group_permissions" target="id-n-auth_permission"/>
+        <connection identifier="id-c-auth_permission-content_type_id" relationshipRef="id-fk-auth_permission-content_type_id" xsi:type="Relationship" source="id-n-auth_permission" target="id-n-django_content_type"/>
+        <connection identifier="id-c-auth_user_groups-group_id" relationshipRef="id-fk-auth_user_groups-group_id" xsi:type="Relationship" source="id-n-auth_user_groups" target="id-n-auth_group"/>
+        <connection identifier="id-c-auth_user_user_permissions-permission_id" relationshipRef="id-fk-auth_user_user_permissions-permission_id" xsi:type="Relationship" source="id-n-auth_user_user_permissions" target="id-n-auth_permission"/>
+        <connection identifier="id-c-external_catalog_category-organization_id" relationshipRef="id-fk-external_catalog_category-organization_id" xsi:type="Relationship" source="id-n-external_catalog_category" target="id-n-organizations_organization"/>
+        <connection identifier="id-c-external_catalog_categoryitem-category_id" relationshipRef="id-fk-external_catalog_categoryitem-category_id" xsi:type="Relationship" source="id-n-external_catalog_categoryitem" target="id-n-external_catalog_category"/>
+        <connection identifier="id-c-external_catalog_categoryitem-service_id" relationshipRef="id-fk-external_catalog_categoryitem-service_id" xsi:type="Relationship" source="id-n-external_catalog_categoryitem" target="id-n-external_catalog_externalservice"/>
+        <connection identifier="id-c-external_catalog_externalservice-organization_id" relationshipRef="id-fk-external_catalog_externalservice-organization_id" xsi:type="Relationship" source="id-n-external_catalog_externalservice" target="id-n-organizations_organization"/>
+        <connection identifier="id-c-external_catalog_servicesource-service_id" relationshipRef="id-fk-external_catalog_servicesource-service_id" xsi:type="Relationship" source="id-n-external_catalog_servicesource" target="id-n-external_catalog_externalservice"/>
+        <connection identifier="id-c-socialaccount_socialapp_sites-socialapp_id" relationshipRef="id-fk-socialaccount_socialapp_sites-socialapp_id" xsi:type="Relationship" source="id-n-socialaccount_socialapp_sites" target="id-n-socialaccount_socialapp"/>
+        <connection identifier="id-c-socialaccount_socialapp_sites-site_id" relationshipRef="id-fk-socialaccount_socialapp_sites-site_id" xsi:type="Relationship" source="id-n-socialaccount_socialapp_sites" target="id-n-django_site"/>
+        <connection identifier="id-c-socialaccount_socialtoken-account_id" relationshipRef="id-fk-socialaccount_socialtoken-account_id" xsi:type="Relationship" source="id-n-socialaccount_socialtoken" target="id-n-socialaccount_socialaccount"/>
+        <connection identifier="id-c-socialaccount_socialtoken-app_id" relationshipRef="id-fk-socialaccount_socialtoken-app_id" xsi:type="Relationship" source="id-n-socialaccount_socialtoken" target="id-n-socialaccount_socialapp"/>
+        <connection identifier="id-c-feedback_feedbacklayer-layer_id" relationshipRef="id-fk-feedback_feedbacklayer-layer_id" xsi:type="Relationship" source="id-n-feedback_feedbacklayer" target="id-n-geodata_providers_layer"/>
+        <connection identifier="id-c-feedback_feedbacklayer-feedback_id" relationshipRef="id-fk-feedback_feedbacklayer-feedback_id" xsi:type="Relationship" source="id-n-feedback_feedbacklayer" target="id-n-feedback_geofeedback"/>
+        <connection identifier="id-c-feedback_feedbacksubmission-feedback_id" relationshipRef="id-fk-feedback_feedbacksubmission-feedback_id" xsi:type="Relationship" source="id-n-feedback_feedbacksubmission" target="id-n-feedback_geofeedback"/>
+        <connection identifier="id-c-feedback_geofeedback-campaign_id" relationshipRef="id-fk-feedback_geofeedback-campaign_id" xsi:type="Relationship" source="id-n-feedback_geofeedback" target="id-n-campaigns_campaign"/>
+        <connection identifier="id-c-feedback_geofeedback-custom_form_id" relationshipRef="id-fk-feedback_geofeedback-custom_form_id" xsi:type="Relationship" source="id-n-feedback_geofeedback" target="id-n-formbuilder_customform"/>
+        <connection identifier="id-c-footer_footerdocument-footer_id" relationshipRef="id-fk-footer_footerdocument-footer_id" xsi:type="Relationship" source="id-n-footer_footerdocument" target="id-n-footer_footer"/>
+        <connection identifier="id-c-footer_footerlogo-footer_id" relationshipRef="id-fk-footer_footerlogo-footer_id" xsi:type="Relationship" source="id-n-footer_footerlogo" target="id-n-footer_footer"/>
+        <connection identifier="id-c-formbuilder_fieldoption-field_id" relationshipRef="id-fk-formbuilder_fieldoption-field_id" xsi:type="Relationship" source="id-n-formbuilder_fieldoption" target="id-n-formbuilder_formfield"/>
+        <connection identifier="id-c-formbuilder_formfield-custom_form_id" relationshipRef="id-fk-formbuilder_formfield-custom_form_id" xsi:type="Relationship" source="id-n-formbuilder_formfield" target="id-n-formbuilder_customform"/>
+        <connection identifier="id-c-organizations_organizationappentitlement-organization_id" relationshipRef="id-fk-organizations_organizationappentitlement-organization_id" xsi:type="Relationship" source="id-n-organizations_organizationappentitlement" target="id-n-organizations_organization"/>
+        <connection identifier="id-c-account_emailconfirmation-email_address_id" relationshipRef="id-fk-account_emailconfirmation-email_address_id" xsi:type="Relationship" source="id-n-account_emailconfirmation" target="id-n-account_emailaddress"/>
+        <connection identifier="id-c-django_admin_log-content_type_id" relationshipRef="id-fk-django_admin_log-content_type_id" xsi:type="Relationship" source="id-n-django_admin_log" target="id-n-django_content_type"/>
+        <connection identifier="id-c-campaigns_campaign-organization_id" relationshipRef="id-fk-campaigns_campaign-organization_id" xsi:type="Relationship" source="id-n-campaigns_campaign" target="id-n-organizations_organization"/>
+        <connection identifier="id-c-core_mediaasset-campaign_id" relationshipRef="id-fk-core_mediaasset-campaign_id" xsi:type="Relationship" source="id-n-core_mediaasset" target="id-n-campaigns_campaign"/>
+        <connection identifier="id-c-core_mediaasset-owner_org_id" relationshipRef="id-fk-core_mediaasset-owner_org_id" xsi:type="Relationship" source="id-n-core_mediaasset" target="id-n-organizations_organization"/>
+        <connection identifier="id-c-featurelinks_featurelink-campaign_id" relationshipRef="id-fk-featurelinks_featurelink-campaign_id" xsi:type="Relationship" source="id-n-featurelinks_featurelink" target="id-n-campaigns_campaign"/>
+        <connection identifier="id-c-featurelinks_featurelink-source_content_type_id" relationshipRef="id-fk-featurelinks_featurelink-source_content_type_id" xsi:type="Relationship" source="id-n-featurelinks_featurelink" target="id-n-django_content_type"/>
+        <connection identifier="id-c-featurelinks_featurelink-target_content_type_id" relationshipRef="id-fk-featurelinks_featurelink-target_content_type_id" xsi:type="Relationship" source="id-n-featurelinks_featurelink" target="id-n-django_content_type"/>
+        <connection identifier="id-c-tosca_authentication_keycloakrole-organization_id" relationshipRef="id-fk-tosca_authentication_keycloakrole-organization_id" xsi:type="Relationship" source="id-n-tosca_authentication_keycloakrole" target="id-n-organizations_organization"/>
+      </view>
+    </diagrams>
+  </views>
+</model>

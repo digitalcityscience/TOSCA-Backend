@@ -21,6 +21,20 @@ class CampaignListSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = fields
+        extra_kwargs = {
+            "id": {"help_text": "Campaign id."},
+            "title": {"help_text": "Campaign name."},
+            "summary": {"help_text": "Optional longer description."},
+            "status": {"help_text": "Lifecycle state: `draft`, `active` or `archived`."},
+            "visibility": {
+                "help_text": (
+                    "`public` or `private`. A private campaign keeps all its stories, events and other content private."
+                )
+            },
+            "created_by": {"help_text": "Id of the user who created the campaign."},
+            "created_at": {"help_text": "Creation time."},
+            "updated_at": {"help_text": "Last update time."},
+        }
 
 
 class CampaignDetailSerializer(serializers.ModelSerializer):
@@ -41,6 +55,20 @@ class CampaignDetailSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = fields
+        extra_kwargs = {
+            "id": {"help_text": "Campaign id."},
+            "title": {"help_text": "Campaign name."},
+            "summary": {"help_text": "Optional longer description."},
+            "status": {"help_text": "Lifecycle state: `draft`, `active` or `archived`."},
+            "visibility": {
+                "help_text": (
+                    "`public` or `private`. A private campaign keeps all its stories, events and other content private."
+                )
+            },
+            "created_by": {"help_text": "Id of the user who created the campaign."},
+            "created_at": {"help_text": "Creation time."},
+            "updated_at": {"help_text": "Last update time."},
+        }
 
 
 class CampaignWriteSerializer(serializers.ModelSerializer):
@@ -61,6 +89,20 @@ class CampaignWriteSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "created_by", "created_at", "updated_at"]
+        extra_kwargs = {
+            "id": {"help_text": "Campaign id."},
+            "title": {"help_text": "Campaign name."},
+            "summary": {"help_text": "Optional longer description."},
+            "status": {"help_text": "Lifecycle state: `draft`, `active` or `archived`."},
+            "visibility": {
+                "help_text": (
+                    "`public` or `private`. A private campaign keeps all its stories, events and other content private."
+                )
+            },
+            "created_by": {"help_text": "Id of the user who created the campaign."},
+            "created_at": {"help_text": "Creation time."},
+            "updated_at": {"help_text": "Last update time."},
+        }
 
     def validate(self, attrs):
         """Invoke model clean() for DB-level validation."""

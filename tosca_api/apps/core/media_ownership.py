@@ -1,7 +1,7 @@
 """
 Backfill ``MediaAsset.owner_org`` / ``MediaAsset.campaign`` for existing rows.
 
-Epic 11 PR1 (§4/§6.1 of ``docs/development/epic-11-campaign-ownership-visibility-garage-lifecycle-14082026.md``)
+Epic 11 PR1 (§4/§6.1 of ``docs/architecture/media-storage.md``)
 adds ownership fields to ``MediaAsset`` but the model previously had no link
 to a Campaign at all -- only a weak, implicit tie through feature-owned
 Editor.js content or, for GeoStory hero images, a direct field. This module is the read-only

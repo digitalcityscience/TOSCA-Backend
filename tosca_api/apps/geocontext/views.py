@@ -30,7 +30,14 @@ import requests
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.storage import storages
 from django.core.files.uploadedfile import SimpleUploadedFile
-from drf_spectacular.utils import OpenApiExample, OpenApiResponse, extend_schema, inline_serializer
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import (
+    OpenApiExample,
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+    inline_serializer,
+)
 from rest_framework import serializers
 from rest_framework import status
 from rest_framework.parsers import JSONParser, MultiPartParser
@@ -76,6 +83,12 @@ class EditorJSMediaPagination(LimitOffsetPagination):
     max_limit = 100
 
 
+_E401 = OpenApiResponse(description="Missing or invalid credentials.")
+_E429 = OpenApiResponse(
+    description="Rate limit exceeded for the caller (uploads 30 per minute, media listing 120 per minute by default)."
+)
+
+
 def _storage_for_alias(alias: str):
     return storages[alias]
 
@@ -83,50 +96,67 @@ def _storage_for_alias(alias: str):
 _UPLOAD_SUCCESS_SERIALIZER = inline_serializer(
     name="EditorJSImageUploadSuccess",
     fields={
-        "success": serializers.IntegerField(),
+        "success": serializers.IntegerField(help_text="Always 1."),
         "file": inline_serializer(
             name="EditorJSImageFile",
             fields={
-                "url": serializers.URLField(),
-                "mime": serializers.CharField(),
-                "width": serializers.IntegerField(),
-                "height": serializers.IntegerField(),
+                "url": serializers.URLField(
+                    help_text="Absolute URL of the stored image. In S3 mode it is presigned and short-lived."
+                ),
+                "mime": serializers.CharField(help_text="`image/jpeg`, `image/png` or `image/webp`."),
+                "width": serializers.IntegerField(help_text="Width in pixels."),
+                "height": serializers.IntegerField(help_text="Height in pixels."),
             },
+            help_text="The stored image, in the shape Editor.js expects.",
         ),
     },
 )
 _UPLOAD_FAILURE_SERIALIZER = inline_serializer(
     name="EditorJSImageUploadFailure",
     fields={
-        "success": serializers.IntegerField(),
-        "error": serializers.CharField(),
+        "success": serializers.IntegerField(help_text="Always 0."),
+        "error": serializers.CharField(help_text="Message the Editor.js image tool shows inline."),
     },
 )
 _UPLOAD_BY_FILE_REQUEST_SERIALIZER = inline_serializer(
     name="EditorJSImageUploadByFileRequest",
-    fields={"image": serializers.ImageField()},
+    fields={
+        "image": serializers.ImageField(
+            help_text="Image file: JPEG, PNG or WebP, at most 8 MB, 200 to 6000 pixels per side. The legacy field name `file` is also accepted."
+        )
+    },
 )
 _UPLOAD_BY_URL_REQUEST_SERIALIZER = inline_serializer(
     name="EditorJSImageUploadByUrlRequest",
-    fields={"url": serializers.URLField()},
+    fields={
+        "url": serializers.URLField(
+            help_text=(
+                "Public http or https URL of the image to download and store. Same-origin URLs and URLs that "
+                "resolve to private or internal addresses are refused; at most one redirect is followed."
+            )
+        )
+    },
 )
 _MEDIA_LIBRARY_SERIALIZER = inline_serializer(
     name="EditorJSImageMediaLibrary",
     fields={
-        "count": serializers.IntegerField(),
-        "next": serializers.URLField(allow_null=True),
-        "previous": serializers.URLField(allow_null=True),
+        "count": serializers.IntegerField(help_text="Total number of images visible to the caller."),
+        "next": serializers.URLField(allow_null=True, help_text="URL of the next page, or null."),
+        "previous": serializers.URLField(allow_null=True, help_text="URL of the previous page, or null."),
         "results": serializers.ListField(
             child=inline_serializer(
                 name="EditorJSImageMediaItem",
                 fields={
-                    "url": serializers.URLField(),
-                    "mime": serializers.CharField(),
-                    "width": serializers.IntegerField(),
-                    "height": serializers.IntegerField(),
-                    "name": serializers.CharField(),
+                    "url": serializers.URLField(
+                        help_text="Absolute URL of the image. In S3 mode it is presigned and short-lived."
+                    ),
+                    "mime": serializers.CharField(help_text="Media type of the image."),
+                    "width": serializers.IntegerField(help_text="Width in pixels."),
+                    "height": serializers.IntegerField(help_text="Height in pixels."),
+                    "name": serializers.CharField(help_text="Original file name, or the stored file name."),
                 },
-            )
+            ),
+            help_text="Images of this page; at most 100 per page.",
         )
     },
 )
@@ -246,9 +276,15 @@ class EditorJSImageUploadByFileView(APIView):
 
     @extend_schema(
         tags=["content"],
-        operation_id="content_editorjs_upload_by_file",
-        summary="Upload an EditorJS image file",
-        request=_UPLOAD_BY_FILE_REQUEST_SERIALIZER,
+        summary="Upload an Editor.js image file",
+        description=(
+            "Authenticated; rate-limited per user. Multipart upload for the `@editorjs/image` `byFile` contract. "
+            "The image is validated (JPEG, PNG or WebP, at most 8 MB, 200 to 6000 pixels per side) and stored "
+            "privately; it becomes public only when the story or event that embeds it is published in a public "
+            "campaign. Failures use `{\"success\": 0, \"error\": \"...\"}`. The same operation is also served "
+            "at the deprecated alias `/api/v1/geocontext/editorjs/upload-by-file/`."
+        ),
+        request={"multipart/form-data": _UPLOAD_BY_FILE_REQUEST_SERIALIZER},
         responses={
             200: OpenApiResponse(
                 response=_UPLOAD_SUCCESS_SERIALIZER,
@@ -267,7 +303,12 @@ class EditorJSImageUploadByFileView(APIView):
                     )
                 ],
             ),
-            400: OpenApiResponse(response=_UPLOAD_FAILURE_SERIALIZER),
+            400: OpenApiResponse(
+                response=_UPLOAD_FAILURE_SERIALIZER,
+                description="No file, or the image was rejected by the image policy.",
+            ),
+            401: _E401,
+            429: _E429,
         },
     )
     def post(self, request, *args, **kwargs):
@@ -288,12 +329,23 @@ class EditorJSImageUploadByUrlView(APIView):
 
     @extend_schema(
         tags=["content"],
-        operation_id="content_editorjs_upload_by_url",
-        summary="Upload an EditorJS image from a remote URL",
+        summary="Upload an Editor.js image from a remote URL",
+        description=(
+            "Authenticated; rate-limited per user. For the `@editorjs/image` `byUrl` contract: the server downloads "
+            "the image (5 second timeout, 8 MB cap) and stores it like an uploaded file, privately until the "
+            "embedding content is published in a public campaign. Failures use `{\"success\": 0, \"error\": "
+            "\"...\"}`. The same operation is also served at the deprecated alias "
+            "`/api/v1/geocontext/editorjs/upload-by-url/`."
+        ),
         request=_UPLOAD_BY_URL_REQUEST_SERIALIZER,
         responses={
             200: OpenApiResponse(response=_UPLOAD_SUCCESS_SERIALIZER),
-            400: OpenApiResponse(response=_UPLOAD_FAILURE_SERIALIZER),
+            400: OpenApiResponse(
+                response=_UPLOAD_FAILURE_SERIALIZER,
+                description="Missing or disallowed URL, failed download, or the image was rejected by the image policy.",
+            ),
+            401: _E401,
+            429: _E429,
         },
         examples=[
             OpenApiExample(
@@ -354,9 +406,28 @@ class EditorJSImageLibraryView(APIView):
 
     @extend_schema(
         tags=["content"],
-        operation_id="content_editorjs_media_library",
-        summary="List uploaded EditorJS images",
-        responses={200: _MEDIA_LIBRARY_SERIALIZER},
+        summary="List uploaded Editor.js images",
+        description=(
+            "Authenticated; rate-limited per user. Lists previously uploaded Editor.js images for a "
+            "\"select existing\" picker. Callers see their own uploads plus images of their organization; "
+            "platform-exempt roles see all. Uses limit/offset pagination. The same operation is also served at "
+            "the deprecated alias `/api/v1/geocontext/editorjs/media/`."
+        ),
+        parameters=[
+            OpenApiParameter(
+                "limit",
+                OpenApiTypes.INT,
+                OpenApiParameter.QUERY,
+                description="Page size, 1 to 100; default 100.",
+            ),
+            OpenApiParameter(
+                "offset",
+                OpenApiTypes.INT,
+                OpenApiParameter.QUERY,
+                description="Number of images to skip; default 0.",
+            ),
+        ],
+        responses={200: _MEDIA_LIBRARY_SERIALIZER, 401: _E401, 429: _E429},
     )
     def get(self, request, *args, **kwargs):
         prefix = f"{_UPLOAD_SUBDIR}/"

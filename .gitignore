@@ -27,3 +27,6 @@ media/
 .DS_Store
 
 .scratch/
+
+# Local working docs (plans, tickets, drafts); never committed.
+docs-local/

@@ -22,7 +22,8 @@ from dataclasses import replace
 
 from django.http import HttpResponse
 from django.utils import timezone
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 
@@ -30,8 +31,8 @@ from tosca_api.apps.geosimulations import policy
 from tosca_api.apps.geosimulations.delivery import file_url
 from tosca_api.apps.geosimulations.jobs import QuotaExceeded, RunnerUnavailable, RunSubmissionError
 from tosca_api.apps.geosimulations.models import SimulationModel, SimulationOutput, SimulationRun, Status
-from tosca_api.apps.ogcapi import core
-from tosca_api.apps.ogcapi.core import JSON_OBJECT, REL, TAG, OgcError, OgcExecuteThrottle, link
+from tosca_api.apps.ogcapi import core, schema
+from tosca_api.apps.ogcapi.core import REL, TAG, OgcError, OgcExecuteThrottle, link
 
 from . import mapping
 
@@ -119,9 +120,14 @@ def no_such_job(job_id: str) -> OgcError:
 class ProcessListView(OgcApiView):
     @extend_schema(
         tags=[TAG],
-        summary="Simulation models the caller may run",
-        parameters=[OpenApiParameter("limit", int), OpenApiParameter("offset", int)],
-        responses=JSON_OBJECT,
+        summary="List processes (simulation models the caller may run)",
+        description=(
+            "Published simulation models the caller may read and run (the model's `run_access` applies; none while runs "
+            f"are disabled), ordered by key. Paged with `limit` and `offset`; a `next` link follows while more remain. {schema.PART1}\n\n{schema.ACCESS}"
+        ),
+        operation_id="ogcapi_processes_list",
+        parameters=[schema.LIMIT, schema.OFFSET],
+        responses={200: schema.ProcessListSerializer, 400: schema.error("Invalid paging parameters."), **schema.ERR_AUTH},
     )
     def get(self, request):
         limit, offset = self.paging()
@@ -139,7 +145,18 @@ class ProcessListView(OgcApiView):
 
 
 class ProcessView(OgcApiView):
-    @extend_schema(tags=[TAG], summary="Process description", responses=JSON_OBJECT)
+    @extend_schema(
+        tags=[TAG],
+        summary="Get a process description",
+        description=(
+            "Inputs, outputs and links of one process. Inputs come from the model's `parameter_schema`; outputs list the "
+            f"roles finished runs the caller may read delivered as files. {schema.PART1}\n\n{schema.ACCESS}"
+        ),
+        operation_id="ogcapi_process_retrieve",
+        parameters=[schema.PROCESS_ID],
+        responses={200: schema.ProcessDescriptionSerializer, **schema.ERR_AUTH},
+        examples=[schema.EXCEPTION_EXAMPLE],
+    )
     def get(self, request, process_id):
         model = self.visible_model(process_id)
         if not self.is_runnable(model):
@@ -173,9 +190,28 @@ class ExecutionView(OgcApiView):
 
     @extend_schema(
         tags=[TAG],
-        summary="Execute a process (always asynchronous; an identical readable run is reused)",
-        request=JSON_OBJECT,
-        responses={201: JSON_OBJECT},
+        summary="Execute a process",
+        description=(
+            "Starts a run of the model asynchronously and answers `201` with the job status, a `Location` header and "
+            "`reused`. An identical readable run is returned instead of a new one (`reused: true`, still `201`). "
+            "Same rules as `POST /api/v1/geosimulations/{id}/runs/`: the model's `run_access`, "
+            "`GEOSIMULATIONS_RUNS_ENABLED` (`404` when off) and the `GEOSIMULATIONS_QUOTA_*` quotas (`429`). "
+            f"{schema.PART1}\n\n{schema.ACCESS}"
+        ),
+        operation_id="ogcapi_process_execute",
+        parameters=[
+            schema.PROCESS_ID,
+            OpenApiParameter("Location", OpenApiTypes.URI, OpenApiParameter.HEADER, response=[201], description="URL of the job status."),
+            schema.RETRY_AFTER,
+        ],
+        request=schema.ExecuteRequestSerializer,
+        responses={
+            201: schema.ExecuteResponseSerializer,
+            400: schema.error("Invalid execute request, invalid inputs (`errors` lists the problems) or a visibility the caller may not choose."),
+            409: schema.error("Process unavailable: the model has no active runner."),
+            **schema.ERR_AUTH,
+        },
+        examples=[schema.EXECUTE_REQUEST_EXAMPLE],
     )
     def post(self, request, process_id):
         caller = self.caller
@@ -225,15 +261,30 @@ class ExecutionView(OgcApiView):
 class JobListView(OgcApiView):
     @extend_schema(
         tags=[TAG],
-        summary="Runs the caller started",
+        summary="List jobs (runs the caller started)",
+        description=(
+            "The caller's own runs, newest first, as job statuses. Paged with `limit` and `offset`. "
+            f"{schema.PART1}\n\n{schema.ACCESS}"
+        ),
+        operation_id="ogcapi_jobs_list",
         parameters=[
-            OpenApiParameter("limit", int),
-            OpenApiParameter("offset", int),
-            OpenApiParameter("status", str, enum=list(mapping.STATUS_STATES)),
-            OpenApiParameter("processID", str),
-            OpenApiParameter("type", str),
+            schema.LIMIT,
+            schema.OFFSET,
+            OpenApiParameter(
+                "status", OpenApiTypes.STR, enum=list(mapping.STATUS_STATES),
+                description="Only jobs in this state: `accepted` (queued), `running`, `successful` (succeeded or imported) or `failed`.",
+            ),
+            OpenApiParameter("processID", OpenApiTypes.STR, description="Only jobs of this process (model key)."),
+            OpenApiParameter(
+                "type", OpenApiTypes.STR, enum=["process"],
+                description="Job type; only `process` exists, any other value gives an empty list.",
+            ),
         ],
-        responses=JSON_OBJECT,
+        responses={
+            200: schema.JobListSerializer,
+            400: schema.error("Invalid paging parameters or status filter."),
+            **schema.ERR_AUTH,
+        },
     )
     def get(self, request):
         limit, offset = self.paging()
@@ -262,7 +313,18 @@ class JobListView(OgcApiView):
 
 
 class JobView(OgcApiView):
-    @extend_schema(tags=[TAG], summary="Job status", responses=JSON_OBJECT)
+    @extend_schema(
+        tags=[TAG],
+        summary="Get a job status",
+        description=(
+            "Status of a run the caller may read (the caller's own, or a reused anonymous `link` run by id). "
+            f"{schema.PART1}\n\n{schema.ACCESS}"
+        ),
+        operation_id="ogcapi_job_retrieve",
+        parameters=[schema.JOB_ID],
+        responses={200: schema.StatusInfoSerializer, **schema.ERR_AUTH},
+        examples=[schema.STATUS_EXAMPLE],
+    )
     def get(self, request, job_id):
         return Response(self.job_status(self.readable_run(job_id)))
 
@@ -270,9 +332,27 @@ class JobView(OgcApiView):
 class JobResultsView(OgcApiView):
     @extend_schema(
         tags=[TAG],
-        summary="Job results as expiring links",
-        parameters=[OpenApiParameter("response", str, enum=["raw", "document"])],
-        responses={200: JSON_OBJECT, 204: None},
+        summary="Get job results as expiring links",
+        description=(
+            "File outputs of a successful job as presigned links, all expiring at the same time. "
+            "`response=raw` (default) answers `204` with one `Link` header entry per output (`rel=\"item\"`, `title` is the "
+            "output role); `response=document` answers `200` with a JSON object by role. "
+            "`404` (result-not-ready) while the job has not finished; `500` for a failed job. "
+            f"{schema.PART1}\n\n{schema.ACCESS}"
+        ),
+        operation_id="ogcapi_job_results",
+        parameters=[
+            schema.JOB_ID,
+            OpenApiParameter("response", OpenApiTypes.STR, enum=["raw", "document"], description="Result style; default `raw`."),
+            OpenApiParameter("Link", OpenApiTypes.STR, OpenApiParameter.HEADER, response=[204], description="`raw` style: links to the output files (RFC 8288)."),
+        ],
+        responses={
+            200: OpenApiResponse(schema.RESULTS_DOCUMENT, description="`response=document`: links by output role."),
+            204: OpenApiResponse(description="`response=raw`: the links are in the `Link` header; no body."),
+            400: schema.error("Invalid `response` parameter."),
+            500: schema.error("Job failed: the run failed and has no results."),
+            **schema.ERR_AUTH,
+        },
     )
     def get(self, request, job_id):
         style = request.query_params.get("response", "raw")
