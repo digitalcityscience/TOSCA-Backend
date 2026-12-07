@@ -928,6 +928,8 @@ class StoreAdminForm(forms.ModelForm):
 
 
 class StyleAdminForm(forms.ModelForm):
+    style_warnings = ()  # style profile 1 problems; the style is saved anyway
+
     upload_file = forms.FileField(
         required=False,
         label='Upload file',
@@ -985,6 +987,7 @@ class StyleAdminForm(forms.ModelForm):
             )
             self.instance.validation_state = 'VALID' if validation.get('valid') else 'INVALID'
             self.instance.validation_errors = validation.get('errors', [])
+            self.style_warnings = validation.get('warnings', [])
             if not validation.get('valid'):
                 raise ValidationError({
                     'file_content': 'Style validation failed: ' + ' | '.join(validation.get('errors', []))
@@ -1821,7 +1824,21 @@ class StyleAdmin(OrgScopedAdminMixin, admin.ModelAdmin):
             obj.remote_state = 'UNSUPPORTED'
             obj.remote_error = 'Remote style sync is not supported by this provider type.'
         super().save_model(request, obj, form, change)
+        self._warn_style_profile(request, form.style_warnings)
         self._sync_remote_if_supported(request, obj)
+
+    def _warn_style_profile(self, request, warnings, limit=10):
+        if not warnings:
+            return
+        listed = '; '.join(warnings[:limit])
+        if len(warnings) > limit:
+            listed += f'; and {len(warnings) - limit} more'
+        self.message_user(
+            request,
+            f'The style was saved, but it does not follow Style profile 1 '
+            f'(the tosca: metadata keys): {listed}',
+            messages.WARNING,
+        )
 
     def provider_link(self, obj):
         return format_html('<a href="{}">{}</a>', _admin_change_url(obj.geodata_engine), obj.geodata_engine.name)

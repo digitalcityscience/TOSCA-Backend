@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tosca:style-profile-1",
+  "title": "TOSCA style profile 1",
+  "description": "The tosca: metadata keys an MBStyle document may carry: document-level metadata and per-layer metadata. Nothing else about the style is specified here. See docs/api/style-profile.md.",
+  "type": "object",
+  "properties": {
+    "metadata": {"$ref": "#/$defs/documentMetadata"},
+    "layers": {
+      "items": {
+        "properties": {"metadata": {"$ref": "#/$defs/layerMetadata"}}
+      }
+    }
+  },
+  "$defs": {
+    "languageMap": {
+      "type": "object",
+      "additionalProperties": {"type": "string"}
+    },
+    "attributeDefinition": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "labels": {"$ref": "#/$defs/languageMap"},
+        "description": {"$ref": "#/$defs/languageMap"},
+        "nullLabel": {"$ref": "#/$defs/languageMap"}
+      }
+    },
+    "documentMetadata": {
+      "type": "object",
+      "properties": {
+        "tosca:attributes": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/attributeDefinition"}
+        }
+      }
+    },
+    "layerMetadata": {
+      "type": "object",
+      "properties": {
+        "tosca:legend-label": {"type": "string", "minLength": 1},
+        "tosca:member-id": {"type": "string"},
+        "tosca:style-id": {"type": "string"},
+        "tosca:scene-layer-id": {"type": "string"},
+        "tosca:layer-id": {"type": "string"},
+        "tosca:role": {"enum": ["highlight"]}
+      }
+    }
+  }
+}

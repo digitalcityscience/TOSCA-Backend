@@ -76,7 +76,7 @@ Styles that the backend generates for simulation outputs carry `tosca:legend-lab
   - A label resolves by the current locale, then its base language, then `en`, then the attribute name.
   - A feature without a value for an attribute gets no row, unless the definition has a `nullLabel`. Zero and `false` count as values.
   - When no style involved defines a list, the popup shows every property of the feature.
-- **No validation.** The backend stores and serves these keys as written and does not check them. The web app ignores a `tosca:attributes` value that is not an array of objects with a string `name`.
+- **Warnings, never rejection.** The backend stores and serves these keys as written. A style that breaks the profile is still valid and still saved. Saving a style in the Django admin lists the problems in one warning message; the GeoServer sync logs them at warning level. The web app ignores a `tosca:attributes` value that is not an array of objects with a string `name`. The warnings cover a wrong type or an empty value, an unknown `tosca:` key, a backend-set key written by hand and a duplicate attribute `name`.
 - **SLD.** The profile applies to MBStyle only. An SLD style has no `metadata`.
 
 ## Related
@@ -86,4 +86,5 @@ Styles that the backend generates for simulation outputs carry `tosca:legend-lab
 - [Geodata architecture](../architecture/geodata.md)
 - [Geodata in the editor guide](../guides/user-guide/geodata.md): saving a style
 - [Simulation profile 1](geosimulations-profile.md): the same approach for process descriptions
+- `tosca_api/apps/geodata_providers/schemas/style-profile-1.schema.json`: the JSON Schema of this profile
 - [Glossary](../../GLOSSARY.md)

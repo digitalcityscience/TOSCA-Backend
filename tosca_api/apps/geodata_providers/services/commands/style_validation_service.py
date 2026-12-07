@@ -1,6 +1,8 @@
 import json
 import xml.etree.ElementTree as ET
 
+from ...style_profile import profile_warnings
+
 
 class StyleValidationService:
     SUPPORTED_MBSTYLE_LAYER_TYPES = {
@@ -79,7 +81,9 @@ class StyleValidationService:
 
         if errors:
             return {"valid": False, "errors": errors, "warnings": [], "metadata": {"format": "mbstyle"}}
-        return cls._valid("mbstyle")
+        result = cls._valid("mbstyle")
+        result["warnings"] = profile_warnings(payload)
+        return result
 
     @staticmethod
     def _local_name(tag: str) -> str:
