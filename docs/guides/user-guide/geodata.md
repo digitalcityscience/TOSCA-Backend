@@ -132,6 +132,7 @@ Save the layer, then check the default assignment. It becomes the automatic choi
 - The sprite index rectangles must stay inside the PNG. Sprite names cannot contain `:`. The 1x and 2x indexes must have the same names and logical sizes.
 - A style and its sprite must use the same engine. A workspace style may use a global sprite or a sprite of that workspace. The sprite index must contain every static icon or pattern name that the MBStyle uses.
 - A layer can have only one active default assignment. An invalid style cannot be assigned. For a simple MBStyle, Django may work out the rule IDs. For a style with several sources, select the rule IDs yourself.
+- An MBStyle can name its legend labels and choose the attributes a popup shows, with labels per language. Write these as `tosca:` keys in the style's `metadata`: see [Style profile 1](../../api/style-profile.md).
 - The footer and the external catalog are separate from this workflow. See [Footer](footer.md) and [External data](external-data.md).
 
 ```mermaid

@@ -110,4 +110,5 @@ Engines created in the admin carry their own URLs and credentials. See `.env.dev
 - [User guide: external data](../guides/user-guide/external-data.md)
 - [Content: feature links](content.md#linking-to-layers-and-other-features)
 - [Interactive diagram: geodata from GeoServer to the web app](../visuals/geodata-sync-catalog.html)
+- [Style profile 1](../api/style-profile.md)
 - [Glossary](../../GLOSSARY.md)

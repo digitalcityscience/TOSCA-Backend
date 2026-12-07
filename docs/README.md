@@ -24,6 +24,7 @@ Index of the documentation of the TOSCA backend. Domain terms are in the [glossa
 - [GeoStories API](api/geostories.md): story lists, detail, content and map scenes
 - [Simulation results in GeoStories](api/geostories-simulation-results.md): structured simulation results inside story content
 - [GeoSimulations API](api/geosimulations.md): simulation models, runs, comparisons and outputs
+- [Style profile 1](api/style-profile.md): the `tosca:` metadata keys in map styles
 - [Simulation profile 1](api/geosimulations-profile.md): runner, TOSCA and web app input and output contract
 - [Simulation profile 1: data needs](api/geosimulations-data-needs.md): how processes declare PostGIS data they need
 
