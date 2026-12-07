@@ -112,6 +112,11 @@ class StyleSyncer(BaseSyncer):
                     )
                     validation_state = 'VALID' if validation.get('valid') else 'INVALID'
                     validation_errors = validation.get('errors', [])
+                    if validation.get('warnings'):
+                        logger.warning(
+                            "Style %s does not follow style profile 1: %s",
+                            style_name, '; '.join(validation['warnings']),
+                        )
                 style, created = Style.objects.update_or_create(
                     geodata_engine=self.engine,
                     workspace=workspace,
