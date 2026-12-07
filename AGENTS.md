@@ -17,6 +17,7 @@ The Django API of the TOSCA platform. **Must** rules are binding. **Defaults** a
 
 - Make the smallest change that fully solves the task. Reuse what the codebase, the standard library and installed dependencies already provide.
 - Follow the Patterns section of the conventions page.
+- For a new endpoint, format or protocol, use a standard the backend already speaks (OpenAPI, OGC API, JSON Schema, GeoJSON): see "API standards" on the conventions page.
 - Use the terms in [GLOSSARY.md](GLOSSARY.md), in code comments, docs and replies.
 - Keep plans and docs to about one page.
 - Give implementation subtasks to subagents on a lighter model.
