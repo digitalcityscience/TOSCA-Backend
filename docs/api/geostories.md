@@ -109,4 +109,5 @@ General shapes: [Getting started](getting-started.md). Feature-specific cases:
 - [Events API](events.md)
 - [Catalog API](catalog.md)
 - [Interactive diagram: GeoStory scenes](../visuals/geostory-scenes.html)
+- [Style profile 1](style-profile.md)
 - [Glossary](../../GLOSSARY.md)

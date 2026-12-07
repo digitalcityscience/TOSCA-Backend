@@ -92,6 +92,7 @@ Errors use the DRF body shape `{"detail": "..."}`, see [Getting started](getting
 ## Related
 
 - [Geodata architecture](../architecture/geodata.md)
+- [Style profile 1](style-profile.md): the `tosca:` metadata keys in styles and render layers
 - [Geodata sync and catalog](../visuals/geodata-sync-catalog.html)
 - [Events API](events.md) and [GeoStories API](geostories.md): both embed layer summaries that point to the catalog.
 - [Glossary](../../GLOSSARY.md)

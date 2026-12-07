@@ -57,8 +57,8 @@ caller's organization. Deleting a campaign deletes its content.
 - `GeoStoryResultPresentation` shows a simulation table output as a table,
   metric grid or chart.
 
-The story text anchors scenes and results with `map_scene` and
-`simulation_result` blocks; `GeoStory.clean()` checks each points to a scene or
+The story text anchors scenes and results with `mapScene` and
+`simulationResult` blocks; `GeoStory.clean()` checks each points to a scene or
 presentation of that story. `geostories/scene_manifest.py` builds the MapLibre
 manifest: one shared `map` block (sources, styles, sprites) and per scene the
 ordered render layers and legend. `geostories/scene_editor.py` previews unsaved
@@ -89,7 +89,7 @@ summary and at least one provider contact (`validate_publish_requirements`).
 
 `core/editorjs.py` validates and normalizes Editor.js documents. It allows
 `paragraph`, `header`, `list`, `quote`, `delimiter`, `code`, `image`,
-`map_scene` and `simulation_result` blocks, sanitizes inline HTML and checks
+`mapScene` and `simulationResult` blocks, sanitizes inline HTML and checks
 image references.
 
 The `geocontext` app has no models. It provides the Editor.js admin widget
