@@ -51,6 +51,7 @@ Index of the documentation of the TOSCA backend. Domain terms are in the [glossa
 
 ## Development
 
+- [Code conventions](development/conventions.md): rules and patterns extracted from the code
 - [Git workflow](development/git-workflow.md): issues, branches, commits and pull requests
 - [Testing](development/testing.md): running backend tests locally and in a container
 - [Releases](development/releases.md): numbering, checking and publishing backend versions
